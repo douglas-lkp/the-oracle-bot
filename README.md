@@ -126,6 +126,31 @@ Só para quem rodava a **versão antiga baseada em arquivos** (`data/*.json`). O
 e imprime um relatório de reconciliação. **Não dispara trade**; só lê on-chain e grava no
 banco local. Quem nunca rodou a v0.2.0 pode pular esta seção.
 
+### Caminho assistido (recomendado) — deixe o Claude Code fazer
+
+Há um **runbook autônomo** em [`docs/guides/migrar-arquivos-para-db.md`](docs/guides/migrar-arquivos-para-db.md)
+escrito para o **Claude Code** executar a migração de ponta a ponta: ele detecta o
+ambiente, instala o que faltar, sobe o Docker/MySQL, cria o banco, aplica as migrations e
+roda o backfill (arquivos → DB). O agente faz sozinho tudo que é idempotente e **só para
+para pedir sua confirmação** em 3 pontos: um segredo que ele não consiga derivar (ex.: sua
+carteira), o **gate de reconciliação** (P&L com divergência < $5) antes de gravar, e o
+`mv` final irreversível. Você senta e espera.
+
+Depois do `git pull`, abra o Claude Code na raiz do repo e cole este prompt:
+
+```text
+Rode o guide docs/guides/migrar-arquivos-para-db.md: faça a migração completa da v0.2.0
+(arquivos) para o MySQL de ponta a ponta — instale o que faltar, suba o Docker/MySQL,
+aplique as migrations e rode o backfill. Faça sozinho tudo que for idempotente e me peça
+aprovação só nos pontos marcados (segredo não-derivável, gate de reconciliação < $5 e o
+mv irreversível). Se algum passo falhar, pare e me mostre o erro.
+```
+
+Se a instalação antiga estiver em outra pasta, acrescente ao prompt: *"a instalação v0.2.0
+está em `/caminho/antigo`"* — o agente usa isso como `DATA_DIR`.
+
+### Caminho manual
+
 1. No `.env`, preencha `BACKFILL_WALLET` (sua carteira) e, opcional, `BACKFILL_APORTE_USD`
    (aporte líquido on-chain, usado só no cross-check de P&L do relatório).
 2. Aponte o backfill para a **instalação antiga** via `DATA_DIR` (ele lê os arquivos

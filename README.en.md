@@ -126,6 +126,31 @@ Only for those who ran the **old file-based version** (`data/*.json`). The
 and prints a reconciliation report. It does **not** fire trades; it only reads on-chain and writes
 to the local database. Anyone who never ran v0.2.0 can skip this section.
 
+### Assisted path (recommended) — let Claude Code do it
+
+There's an **autonomous runbook** at [`docs/guides/migrar-arquivos-para-db.md`](docs/guides/migrar-arquivos-para-db.md)
+written for **Claude Code** to run the migration end to end: it detects the environment,
+installs whatever is missing, brings up Docker/MySQL, creates the database, applies the
+migrations and runs the backfill (files → DB). The agent does everything idempotent on its
+own and **only stops to ask for your confirmation** at 3 points: a secret it can't derive
+(e.g. your wallet), the **reconciliation gate** (P&L divergence < $5) before writing, and
+the final irreversible `mv`. You sit back and wait.
+
+After the `git pull`, open Claude Code at the repo root and paste this prompt:
+
+```text
+Run the guide docs/guides/migrar-arquivos-para-db.md: do the full v0.2.0 (files) → MySQL
+migration end to end — install whatever is missing, bring up Docker/MySQL, apply the
+migrations and run the backfill. Do everything idempotent on your own and only ask for my
+approval at the marked points (non-derivable secret, reconciliation gate < $5, and the
+irreversible mv). If any step fails, stop and show me the error.
+```
+
+If the old installation lives in another folder, add to the prompt: *"the v0.2.0
+installation is at `/old/path`"* — the agent uses that as `DATA_DIR`.
+
+### Manual path
+
 1. In `.env`, fill in `BACKFILL_WALLET` (your wallet) and, optionally, `BACKFILL_APORTE_USD`
    (net on-chain deposits, used only in the report's P&L cross-check).
 2. Point the backfill at the **old installation** via `DATA_DIR` (it reads the legacy
