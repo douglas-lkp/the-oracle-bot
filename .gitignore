@@ -1,0 +1,34 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+*.log
+.DS_Store
+.vscode/
+.idea/
+.claude/*
+!.claude/commands/
+!.claude/memory/
+*.code-workspace
+
+# Runtime state
+data/
+# Snapshot read-only puxado da VPS pra teste local do dashboard (gestor view)
+data-vps-snapshot/
+# Backups locais de data/ (ex.: data.bak-26mai/ ao fazer mirror da VPS)
+data.bak-*/
+
+# Local trash — arquivos que nao quero compartilhar
+lixo/
+
+# Rascunhos de redesign do dashboard (local-only)
+docs/front3/
+
+# Scratch local: HANDOFF (skill handoff/handon), logs de backfill, unzips de design
+tmp/
+
+# Saída do skill graphify (knowledge graph local)
+graphify-out/
+

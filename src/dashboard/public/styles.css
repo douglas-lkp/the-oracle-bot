@@ -1,0 +1,851 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0d10;
+  --bg-2: #0e1116;
+  --card: #14181d;
+  --card-2: #1a1f26;
+  --border: #232a31;
+  --border-2: #2d3640;
+  --text: #e6edf3;
+  --muted: #7d8590;
+  --muted-2: #586069;
+  --green: #3fb950;
+  --green-soft: rgba(63, 185, 80, 0.15);
+  --red: #f85149;
+  --red-soft: rgba(248, 81, 73, 0.15);
+  --yellow: #ffc107;
+  --yellow-soft: rgba(255, 193, 7, 0.15);
+  --accent: #58a6ff;
+  --accent-soft: rgba(88, 166, 255, 0.15);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); overflow-x: hidden; }
+body {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.4;
+  min-height: 100vh;
+}
+
+/* ---------- Top nav ---------- */
+.topnav {
+  display: flex; align-items: center; gap: 1rem;
+  padding: .55rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+  flex-wrap: wrap;
+}
+.brand {
+  font-weight: 700; letter-spacing: .06em;
+  font-size: 1.45rem; line-height: 1;
+  color: #00ff41;
+  text-shadow: 0 0 5px rgba(0,255,65,.7), 0 0 14px rgba(0,255,65,.45), 0 0 26px rgba(0,255,65,.25);
+  display: inline-flex; align-items: baseline; gap: .4rem;
+}
+.brand-version {
+  font-size: .55rem; font-weight: 400; letter-spacing: .04em;
+  color: var(--muted-2); opacity: .7; margin-left: -.15rem;
+  align-self: flex-end; padding-bottom: .15rem;
+}
+.sandbox-badge {
+  display: none;
+  font-size: .7rem; font-weight: 700; letter-spacing: .12em;
+  padding: .15rem .5rem; border-radius: 4px;
+  background: #f5a623; color: #1a1a1a;
+  border: 1px solid #c87f0a;
+}
+html.sandbox-mode .sandbox-badge { display: inline-block; }
+.tabs { display: flex; gap: .15rem; }
+.tab {
+  background: transparent; color: var(--muted);
+  border: 1px solid transparent; border-radius: 6px;
+  padding: .3rem .7rem; cursor: pointer; font: inherit; font-size: .8rem;
+}
+.tab:hover { color: var(--text); background: var(--card); }
+.tab.active { color: var(--text); background: var(--card); border-color: var(--border); }
+.tab .badge {
+  display: inline-block; min-width: 1.2em; padding: 0 .25em;
+  background: var(--border); color: var(--muted); border-radius: 999px;
+  font-size: .7rem; margin-left: .35rem;
+}
+.tab.active .badge { background: var(--accent-soft); color: var(--accent); }
+
+.topnav .spacer { flex: 1; }
+.status-pills { display: flex; gap: .5rem; align-items: center; color: var(--muted); font-size: .78rem; }
+.pill { padding: .15rem .5rem; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); }
+.pill .k { color: var(--muted-2); }
+.pill .v { color: var(--text); margin-left: .25rem; }
+
+.ctrl { display: flex; gap: .5rem; align-items: center; }
+.ctrl-field {
+  display: inline-flex; align-items: center; gap: .35rem;
+  color: var(--muted); font-size: .78rem;
+}
+.ctrl-field input[type="number"] {
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: .25rem .4rem; font: inherit; font-size: .78rem;
+  width: 4rem;
+}
+.ctrl-field input.locked { opacity: .55; border-style: dashed; cursor: not-allowed; }
+.btn {
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: .3rem .8rem; font: inherit; font-size: .8rem; cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn-primary { background: var(--green-soft); color: var(--green); border-color: rgba(63,185,80,.3); }
+.btn-primary:hover { border-color: var(--green); }
+.btn-danger { background: var(--red-soft); color: var(--red); border-color: rgba(248,81,73,.3); }
+.btn-danger:hover { border-color: var(--red); }
+.bot-status { display: inline-flex; align-items: center; gap: .3rem; color: var(--muted); font-size: .78rem; }
+.bot-status::before { content: "○"; }
+.bot-status.running { color: var(--green); }
+.bot-status.running::before { content: "●"; }
+.bot-exit-msg { color: var(--red); font-size: .78rem; align-self: center; }
+
+/* ---------- Layout principal ---------- */
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) 360px;
+  gap: 1rem;
+  padding: 1rem;
+}
+.col-main { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.col-side { display: flex; flex-direction: column; gap: 1rem; }
+
+@media (max-width: 1100px) {
+  .app { grid-template-columns: 1fr; }
+}
+
+/* ---------- KPI rows ----------
+   Duas linhas de 3 cards: linha 1 (estado da carteira) usa cards maiores,
+   linha 2 (operação) usa cards um pouco menores e mais densos. */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+}
+.col-main > .kpi-row + .kpi-row { margin-top: -.35rem; } /* aproxima as duas linhas */
+.kpi {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: .75rem .9rem;
+  min-width: 0;
+}
+.kpi .label {
+  color: var(--muted); font-size: .68rem; text-transform: uppercase;
+  letter-spacing: .04em; margin-bottom: .25rem;
+}
+.kpi .value { font-size: 1.55rem; font-weight: 600; line-height: 1.05; }
+.kpi .sub { color: var(--muted); font-size: .7rem; margin-top: .25rem; }
+.kpi .sub.warn { color: var(--yellow); margin-top: .35rem; }
+.kpi.pos .value { color: var(--green); }
+.kpi.neg .value { color: var(--red); }
+/* linha 2 (operação) ligeiramente menor — diferencia da linha 1 sem dobrar markup */
+.kpi-row-ops .kpi { padding: .65rem .8rem; }
+.kpi-row-ops .kpi .value { font-size: 1.35rem; }
+.spark { height: 18px; margin-top: .35rem; }
+.progress { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: .4rem; }
+.progress .bar { height: 100%; background: var(--accent); border-radius: 2px; }
+.progress .bar.pos { background: var(--green); }
+.progress .bar.neg { background: var(--red); }
+
+/* card compacto da Composição: só aparece no slot vazio do mobile (2 colunas) */
+#kCompos { display: none; }
+#composBarMini { margin-top: .45rem; margin-bottom: 0; }
+
+@media (max-width: 980px) {
+  .kpi-row { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; }
+  #kCompos { display: block; }
+}
+
+/* ---------- Card genérico ---------- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.card-head {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .55rem .85rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+}
+.card-head h2 {
+  margin: 0; font-size: .82rem; font-weight: 600; letter-spacing: .02em;
+}
+.card-head .count { color: var(--muted); font-size: .75rem; }
+.card-head .spacer { flex: 1; }
+.card-head .info { color: var(--muted); font-size: .72rem; }
+.card-head .info.warn { color: var(--yellow); }
+.card-head .info.err { color: var(--red); }
+.card-body { padding: .25rem .25rem .35rem; overflow-x: auto; }
+.card-body.padded { padding: .65rem .85rem; }
+
+/* sub-tabs (dentro de um card) */
+.subtabs { display: flex; gap: .15rem; }
+.subtab {
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: .15rem .55rem; font: inherit; font-size: .72rem; cursor: pointer;
+}
+.subtab:hover { color: var(--text); }
+.subtab.active { background: var(--card-2); color: var(--text); border-color: var(--border-2); }
+
+/* ---------- Tabela ---------- */
+table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+thead th {
+  text-align: left; font-weight: 500;
+  color: var(--muted); font-size: .68rem; text-transform: uppercase; letter-spacing: .04em;
+  padding: .45rem .65rem; border-bottom: 1px solid var(--border);
+  background: var(--bg-2); position: sticky; top: 0;
+}
+tbody td { padding: .45rem .65rem; border-bottom: 1px solid rgba(255,255,255,.03); vertical-align: top; }
+tbody tr:hover td { background: rgba(255,255,255,.02); }
+.col-total { display: block; font-size: .7rem; font-weight: 600; margin-bottom: .1rem; }
+
+/* Header com duas linhas: total (col-total) em cima, label embaixo, alinhado
+   ao bottom. Cells sem total ficam com o label no mesmo baseline dos com total,
+   resultando em row uniforme nas duas tabelas de posições. */
+.tbl-pos thead th { vertical-align: bottom; }
+
+/* ---------- Cabeçalhos ordenáveis (somente tabelas de posições) ----------
+   Reserva ~1em à direita pro indicador, evitando "pulo" de layout ao alternar. */
+.tbl-pos th[data-sort-key] { cursor: pointer; user-select: none; }
+.tbl-pos th[data-sort-key]:hover { color: var(--text); }
+.tbl-pos th[data-sort-key]::after {
+  content: "↕"; margin-left: .3em; font-size: .85em; opacity: 0; transition: opacity .1s;
+}
+.tbl-pos th[data-sort-key]:hover::after { opacity: .35; }
+.tbl-pos th.sort-asc::after  { content: "▲"; opacity: .9; }
+.tbl-pos th.sort-desc::after { content: "▼"; opacity: .9; }
+
+/* ---------- Tabela de posições (larguras fixas) ----------
+   table-layout: fixed evita que a folga de width:100% inche a coluna
+   Mercado (deixando um vão) e empurre a coluna Status pra fora. */
+.tbl-pos { table-layout: fixed; }
+.tbl-pos th, .tbl-pos td { overflow: hidden; text-overflow: ellipsis; }
+.tbl-pos th:nth-child(1), .tbl-pos td:nth-child(1) { width: 32%; }  /* Mercado */
+.tbl-pos th:nth-child(2), .tbl-pos td:nth-child(2) { width: 8%; }   /* Outcome */
+.tbl-pos th:nth-child(3), .tbl-pos td:nth-child(3) { width: 8%; }   /* Investido */
+.tbl-pos th:nth-child(4), .tbl-pos td:nth-child(4) { width: 7%; }   /* Cotas */
+.tbl-pos th:nth-child(5), .tbl-pos td:nth-child(5) { width: 7%; }   /* Preço */
+.tbl-pos th:nth-child(6), .tbl-pos td:nth-child(6) { width: 8%; }   /* Valor */
+.tbl-pos th:nth-child(7), .tbl-pos td:nth-child(7) { width: 9.5%; } /* P/L */
+.tbl-pos th:nth-child(8), .tbl-pos td:nth-child(8) { width: 11%; }  /* Vence */
+.tbl-pos th:nth-child(9), .tbl-pos td:nth-child(9) { width: 9.5%; } /* Status */
+/* colunas numéricas: alinhadas à direita com dígitos tabulares */
+.tbl-pos th:nth-child(n+3):nth-child(-n+7),
+.tbl-pos td:nth-child(n+3):nth-child(-n+7) {
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Variante "mini" (Visão Geral) ----------
+   6 colunas: Mercado · Investido · Valor · P/L · Vence · Status. Sem Outcome/Cotas/Preço
+   (essas vivem na aba Posições). Sobrescreve as larguras e o range de right-align do
+   .tbl-pos base usando especificidade .tbl-pos.tbl-pos-mini. */
+.tbl-pos.tbl-pos-mini th:nth-child(1), .tbl-pos.tbl-pos-mini td:nth-child(1) { width: 40%; }
+.tbl-pos.tbl-pos-mini th:nth-child(2), .tbl-pos.tbl-pos-mini td:nth-child(2) { width: 13%; }
+.tbl-pos.tbl-pos-mini th:nth-child(3), .tbl-pos.tbl-pos-mini td:nth-child(3) { width: 13%; }
+.tbl-pos.tbl-pos-mini th:nth-child(4), .tbl-pos.tbl-pos-mini td:nth-child(4) { width: 13%; }
+.tbl-pos.tbl-pos-mini th:nth-child(5), .tbl-pos.tbl-pos-mini td:nth-child(5) { width: 11%; }
+.tbl-pos.tbl-pos-mini th:nth-child(6), .tbl-pos.tbl-pos-mini td:nth-child(6) { width: 10%; }
+/* cols 2-4 numéricas (Investido, Valor, P/L) */
+.tbl-pos.tbl-pos-mini th:nth-child(n+2):nth-child(-n+4),
+.tbl-pos.tbl-pos-mini td:nth-child(n+2):nth-child(-n+4) {
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+/* cols 5-6 (Vence, Status) voltam pra esquerda — desfaz o range right-align herdado do .tbl-pos */
+.tbl-pos.tbl-pos-mini th:nth-child(5), .tbl-pos.tbl-pos-mini td:nth-child(5),
+.tbl-pos.tbl-pos-mini th:nth-child(6), .tbl-pos.tbl-pos-mini td:nth-child(6) {
+  text-align: left; font-variant-numeric: normal;
+}
+
+.pos { color: var(--green); }
+.neg { color: var(--red); }
+
+/* ---------- Extrato 2 ----------
+   Bloco centralizado e estreito; tabela de larguras fixas (mesma técnica do
+   .tbl-pos) pra estreitar Descrição/Categoria e truncar com reticências. */
+.extrato-wrap { max-width: 1040px; margin: 0 auto; padding: 1rem; }
+
+.tbl-extrato { table-layout: fixed; }
+.tbl-extrato th, .tbl-extrato td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbl-extrato th:nth-child(1), .tbl-extrato td:nth-child(1) { width: 17%; }    /* Data/Hora (cabe o timestamp inteiro, sem sobra que vire buraco) */
+.tbl-extrato th:nth-child(2), .tbl-extrato td:nth-child(2) { width: 57%; }    /* Descrição (linha única, corta com reticências) */
+.tbl-extrato th:nth-child(3), .tbl-extrato td:nth-child(3) { width: 10%; }    /* Categoria (cabe a tag + o header "Categoria") */
+.tbl-extrato th:nth-child(4), .tbl-extrato td:nth-child(4) { width: 8%; }     /* Valor */
+.tbl-extrato th:nth-child(5), .tbl-extrato td:nth-child(5) { width: 8%; }     /* Saldo */
+/* Linhas-âncora de saldo (extrato bancário): Saldo anterior / Saldo do período */
+.tbl-extrato tr.saldo-anchor td { background: var(--bg-2); font-weight: 600; }
+
+.tag {
+  display: inline-block; padding: .05rem .4rem; border-radius: 3px;
+  font-size: .68rem; font-weight: 500; letter-spacing: .02em;
+}
+.tag.buy { background: var(--green-soft); color: var(--green); }
+.tag.sell { background: var(--red-soft); color: var(--red); }
+.tag.redeem { background: var(--accent-soft); color: var(--accent); }
+.tag.filled { background: var(--green-soft); color: var(--green); }
+.tag.failed { background: var(--red-soft); color: var(--red); }
+.tag.partial { background: var(--yellow-soft); color: var(--yellow); }
+.tag.unknown { background: var(--border); color: var(--muted); }
+.tag.aberto { background: var(--green-soft); color: var(--green); }
+.tag.resgatavel { background: var(--accent-soft); color: var(--accent); }
+
+/* Badges de vencimento — usados (a) inline na coluna "Vence" da tabela de Posições
+   quando ≤7d, e (b) como rótulos coloridos no card "Por vencimento". */
+.tag.deadline-today   { background: var(--red); color: white; }
+.tag.deadline-danger  { background: var(--red-soft); color: var(--red); }
+.tag.deadline-warn    { background: var(--yellow-soft); color: var(--yellow); }
+.tag.deadline-mid     { background: var(--accent-soft); color: var(--accent); }
+.tag.deadline-far     { background: var(--green-soft); color: var(--green); }
+.tag.deadline-unknown { background: var(--border); color: var(--muted); }
+
+.muted { color: var(--muted); }
+.muted-2 { color: var(--muted-2); }
+.ellipsis {
+  display: inline-block; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom;
+}
+.market-link {
+  color: var(--text); text-decoration: none; display: inline-block; max-width: 100%;
+}
+.market-link:hover { color: var(--accent); text-decoration: underline; }
+
+/* ---------- Empty state ---------- */
+.empty {
+  padding: 1.2rem; text-align: center; color: var(--muted); font-size: .8rem;
+}
+
+/* ---------- Banner ---------- */
+.banner {
+  padding: .55rem .85rem; border-radius: 6px;
+  font-size: .78rem; border: 1px solid var(--border);
+  margin: 1rem 1rem 0;
+}
+.banner.warn { background: var(--yellow-soft); color: var(--yellow); border-color: rgba(255,193,7,.3); }
+.banner.err { background: var(--red-soft); color: var(--red); border-color: rgba(248,81,73,.3); }
+
+/* ---------- Sidebar widgets ---------- */
+.leader-list {
+  display: flex; flex-direction: column;
+}
+.leader-row {
+  display: flex; align-items: center; gap: .55rem;
+  padding: .5rem .85rem;
+  border-bottom: 1px solid rgba(255,255,255,.03);
+  font-size: .76rem;
+}
+.leader-row:hover { background: rgba(255,255,255,.02); }
+.leader-rank { color: var(--muted); width: 1.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.leader-name { font-weight: 600; color: var(--text); }
+.leader-wallet { color: var(--muted); font-size: .68rem; }
+.leader-meta { margin-left: auto; text-align: right; }
+
+/* ---------- Card colapsável ---------- */
+.card.collapsible > .card-head {
+  cursor: pointer;
+  user-select: none;
+}
+.card.collapsible > .card-head:hover { background: var(--card-2); }
+.card.collapsible .card-toggle {
+  display: inline-block;
+  color: var(--muted);
+  font-size: .9rem; line-height: 1;
+  padding: 0 .2rem; margin-right: -.1rem;
+  transition: transform 120ms ease;
+}
+.card.collapsible.collapsed .card-toggle { transform: rotate(-90deg); }
+.card.collapsible.collapsed .card-collapse { display: none; }
+/* Barra de controles que vive dentro do .card-collapse (ex.: filtros que só
+   devem aparecer quando o card está aberto). */
+.card-tools {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .45rem .65rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+}
+.history-loading { font-size: .72rem; }
+
+/* ---------- Composição da carteira ---------- */
+.compos-body { padding: .65rem .85rem; }
+.compos-total {
+  font-size: 1.05rem; font-weight: 600; margin-bottom: .35rem;
+}
+.compos-bar {
+  display: flex; height: 8px; border-radius: 4px; overflow: hidden;
+  background: var(--border); margin-bottom: .5rem;
+}
+.compos-bar .seg { height: 100%; }
+.compos-list { display: flex; flex-direction: column; gap: .25rem; }
+.compos-list-mini { display: none; }
+.compos-item {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: .72rem; color: var(--muted);
+}
+.compos-item .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: .35rem; }
+.compos-item .label { color: var(--text); }
+
+/* ---------- Por vencimento (sidebar) ---------- */
+.deadline-body { padding: .55rem .85rem; display: flex; flex-direction: column; gap: .45rem; }
+.deadline-row {
+  display: grid;
+  grid-template-columns: 4.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  font-size: .72rem;
+}
+.deadline-label { min-width: 0; }
+.deadline-bar {
+  background: var(--border);
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  min-width: 0;
+}
+.deadline-fill { height: 100%; }
+.deadline-fill.deadline-today   { background: var(--red); }
+.deadline-fill.deadline-danger  { background: var(--red); opacity: .75; }
+.deadline-fill.deadline-warn    { background: var(--yellow); }
+.deadline-fill.deadline-mid     { background: var(--accent); }
+.deadline-fill.deadline-far     { background: var(--green); }
+.deadline-fill.deadline-unknown { background: var(--muted); opacity: .55; }
+.deadline-meta {
+  color: var(--text); font-variant-numeric: tabular-nums;
+  white-space: nowrap; text-align: right;
+}
+
+/* Destaca traders que efetivamente geraram trade — borda lateral em verde. */
+.leader-row.effective { border-left: 2px solid var(--green); padding-left: calc(.85rem - 2px); }
+
+/* ---------- Logs panel ---------- */
+/* min-height:0 (em vez de um piso em px) deixa o body encolher abaixo do tamanho
+   natural do conteúdo, então o card de Logs não estoura a linha do grid Jack In.
+   flex:1 preenche o que sobra dentro do .card (flex-column), e overflow-y rola. */
+.log-body {
+  flex: 1; min-height: 0;
+  overflow-y: auto; padding: .25rem 0;
+  font-size: .72rem;
+}
+.log-row {
+  padding: .2rem .85rem; border-bottom: 1px solid rgba(255,255,255,.03);
+  white-space: pre-wrap; word-break: break-word;
+  display: flex; gap: .4rem; align-items: baseline;
+}
+.log-row .ts { color: var(--muted); flex-shrink: 0; }
+.log-row .lvl {
+  flex-shrink: 0; padding: 0 .3rem; border-radius: 3px; font-size: .65rem; font-weight: 500;
+}
+.log-row .lvl-debug { background: var(--border); color: var(--muted); }
+.log-row .lvl-info { background: var(--accent-soft); color: var(--accent); }
+.log-row .lvl-warn { background: var(--yellow-soft); color: var(--yellow); }
+.log-row .lvl-error { background: var(--red-soft); color: var(--red); }
+.log-row .lvl-fatal { background: var(--red); color: white; }
+.log-row .msg { color: var(--text); }
+.log-row .ctx { color: var(--muted); }
+
+.log-toolbar {
+  display: flex; gap: .5rem; align-items: center;
+  padding: .35rem .85rem; border-bottom: 1px solid var(--border);
+  background: var(--bg-2); flex-wrap: wrap;
+}
+.log-toolbar select {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 4px; padding: .15rem .35rem; font: inherit; font-size: .72rem;
+}
+.log-toolbar label { font-size: .72rem; color: var(--muted); }
+
+/* O .card-collapse é um div block; sem isto a cadeia flex quebra entre o
+   #logsCard (altura travada pelo syncLogsHeight) e o .log-body, então o
+   flex:1/overflow do log é ignorado e as linhas antigas ficam clipadas sem
+   scroll. Tornar o wrapper uma coluna flex que preenche o card restaura o
+   viewport rolável do .log-body. Escopo no #logsCard pra não afetar os outros
+   cards colapsáveis (sem altura fixa). */
+#logsCard .card-collapse {
+  display: flex; flex-direction: column;
+  flex: 1; min-height: 0;
+}
+
+/* Logs colapsado: libera a altura forçada pelo syncLogsHeight pra que o card
+   encolha ao tamanho do header. O display:none do conteúdo é tratado pela
+   regra genérica .card.collapsible.collapsed .card-collapse. */
+#logsCard.collapsed { height: auto !important; }
+
+/* ---------- View toggle ---------- */
+.view { display: none; }
+.view.active { display: contents; }
+
+/* ---------- Aba "Jack In" (config) ---------- */
+/* Layout 1/4 (config) + 3/4 (logs). align-items:stretch (default do grid)
+   estica o card de Logs até a altura do card Jack In. Pra que o card de Logs
+   NÃO empurre o grid pra cima (por causa do conteúdo natural do log), o
+   .log-body usa min-height:0 — assim a altura da linha é ditada pelo card
+   esquerdo, e o log scroll-overflow dentro do que sobrou. No mobile, coluna única. */
+.jackin-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 1rem;
+}
+@media (max-width: 980px) {
+  .jackin-layout { grid-template-columns: 1fr; }
+}
+
+/* Linha de opção dentro de um config-block (ex.: "Modo balanceado" sob
+   "Trade avançado"): título à esquerda, controle (toggle) à direita. */
+.option-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .6rem;
+}
+.option-title {
+  font-size: .82rem; font-weight: 600;
+  color: var(--text);
+}
+/* Alerta sandbox: só aparece quando o html tem .sandbox-mode (injetado pelo
+   server.ts:/api/runtime-config.js quando SANDBOX=true no env). Casa visualmente
+   com a paleta do badge SANDBOX já existente. */
+.sandbox-alert { display: none; }
+html.sandbox-mode .sandbox-alert {
+  display: block;
+  padding: .7rem .85rem;
+  border-radius: 6px;
+  background: rgba(245, 166, 35, .12);
+  border: 1px solid rgba(245, 166, 35, .35);
+  border-left: 3px solid #f5a623;
+  color: var(--text);
+  font-size: .76rem;
+  line-height: 1.5;
+}
+.sandbox-alert strong { color: #f5a623; letter-spacing: .04em; }
+.sandbox-alert code {
+  background: rgba(0, 0, 0, .35);
+  padding: .05rem .3rem;
+  border-radius: 3px;
+  font-size: .72rem;
+}
+/* Banner edge-to-edge no topo do card. O .card tem overflow:hidden, então
+   a imagem respeita os cantos arredondados sem precisar de border-radius extra. */
+.jack-in-banner {
+  background: #000;
+  border-bottom: 1px solid var(--border);
+  display: flex; justify-content: center; align-items: center;
+}
+.jack-in-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  object-fit: cover;
+}
+.config-body { padding: 1.25rem; display: flex; flex-direction: column; gap: 1.5rem; }
+.config-block { display: flex; flex-direction: column; gap: .65rem; }
+.config-block h3 {
+  margin: 0; font-size: .78rem; font-weight: 600;
+  color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+}
+.config-grid {
+  display: flex; flex-direction: column; gap: .85rem;
+}
+.config-field {
+  display: flex; flex-direction: column; gap: .3rem;
+  font-size: .78rem; color: var(--text);
+}
+.config-field > span:first-child { color: var(--muted); font-size: .72rem; }
+.config-field input[type="number"] {
+  background: var(--card-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: .4rem .55rem; font: inherit; font-size: .9rem;
+  width: 100%;
+}
+.config-field input.locked { opacity: .55; border-style: dashed; cursor: not-allowed; }
+.config-hint {
+  margin: 0; color: var(--muted-2); font-size: .68rem; line-height: 1.35;
+}
+/* Hint "solto" (direto no bloco, como a descrição do modo balanceado): bloco
+   explicativo mais destacado que os hints curtos abaixo dos inputs.
+   Também válido quando o bloco está colapsável e usa .config-block-body. */
+.config-block > .config-hint,
+.config-block-body > .config-hint {
+  color: var(--text);
+  font-size: .8rem;
+  line-height: 1.55;
+  padding: .85rem 1rem;
+  background: var(--bg-2);
+  border-left: 2px solid var(--accent);
+  border-radius: 4px;
+}
+.config-block > .config-hint p,
+.config-block-body > .config-hint p { margin: 0 0 .65rem; }
+.config-block > .config-hint p:last-child,
+.config-block-body > .config-hint p:last-child { margin-bottom: 0; }
+.config-block > .config-hint ul,
+.config-block-body > .config-hint ul {
+  margin: .25rem 0 .8rem;
+  padding-left: 1.2rem;
+  display: flex; flex-direction: column; gap: .35rem;
+}
+.config-block > .config-hint li,
+.config-block-body > .config-hint li { font-size: .78rem; line-height: 1.5; }
+.config-block > .config-hint b,
+.config-block-body > .config-hint b { color: var(--accent); font-weight: 600; }
+.config-block > .config-hint .config-hint-note,
+.config-block-body > .config-hint .config-hint-note {
+  margin-top: .85rem; padding-top: .65rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: .76rem;
+}
+.config-block > .config-hint .config-hint-note b,
+.config-block-body > .config-hint .config-hint-note b { color: var(--text); }
+.cap-fields.hidden { display: none; }
+
+/* ---------- Config-block colapsável (Trade Avançado dentro do Jack In) ----------
+   Visual de mini-card dentro do card pai. Header clicável, chevron gira, body some. */
+.config-block.collapsible {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  gap: 0;
+  overflow: hidden;
+}
+.config-block.collapsible > .config-block-head {
+  display: flex; align-items: center; gap: .45rem;
+  padding: .55rem .85rem;
+  cursor: pointer; user-select: none;
+  background: var(--bg-2);
+}
+.config-block.collapsible > .config-block-head:hover { background: var(--card-2); }
+.config-block.collapsible .config-block-title {
+  margin: 0; font-size: .78rem; font-weight: 600;
+  color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+}
+.config-block-chevron {
+  display: inline-block;
+  color: var(--muted);
+  font-size: .85rem; line-height: 1;
+  transition: transform 120ms ease;
+}
+.config-block.collapsible.collapsed .config-block-chevron { transform: rotate(-90deg); }
+.config-block.collapsible > .config-block-body {
+  padding: .85rem;
+  display: flex; flex-direction: column; gap: .65rem;
+  border-top: 1px solid var(--border);
+}
+.config-block.collapsible.collapsed > .config-block-body { display: none; }
+.config-block.collapsible.collapsed > .config-block-head { border-bottom: none; }
+
+/* ---------- Toggle switch (Modo Balanceado) ---------- */
+/* Checkbox escondido fora do fluxo; track + thumb dão o visual. Clique no .switch
+   (label) propaga pro <input>, então JS continua usando #balancerEnabled normal. */
+.switch {
+  position: relative;
+  display: inline-flex; align-items: center;
+  cursor: pointer; user-select: none;
+}
+.switch input {
+  position: absolute; opacity: 0;
+  width: 0; height: 0; pointer-events: none;
+}
+.switch-track {
+  position: relative;
+  width: 34px; height: 18px;
+  background: var(--border-2);
+  border-radius: 999px;
+  transition: background 140ms ease;
+  flex-shrink: 0;
+}
+.switch-thumb {
+  position: absolute; top: 2px; left: 2px;
+  width: 14px; height: 14px;
+  background: var(--text);
+  border-radius: 999px;
+  transition: transform 140ms ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+}
+.switch input:checked + .switch-track { background: var(--accent); }
+.switch input:checked + .switch-track .switch-thumb { transform: translateX(16px); }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:disabled + .switch-track { opacity: .55; cursor: not-allowed; }
+.config-actions {
+  flex-direction: row; gap: .6rem; justify-content: center;
+  border-top: 1px solid var(--border); padding-top: 1.1rem; margin-top: .25rem;
+}
+.config-actions .btn { padding: .5rem 1.4rem; font-size: .85rem; }
+
+/* hide sticky thead bg on scrollable wrapper */
+.scroll { overflow-x: auto; }
+
+/* ---------- Celular: tabelas viram cartões (≤640px) ----------
+   As quatro instâncias de tabela (Posições ×2, Order Stalker, Histórico) vivem
+   todas em .scroll. Aqui o thead some e cada linha vira um cartão "rótulo … valor",
+   usando o data-label de cada <td> (montado no app.js). Acima de 640px nada aplica;
+   o layout desktop fica idêntico. */
+@media (max-width: 640px) {
+  /* safe-area do notch (overflow-x: hidden é global, ver html/body no topo) */
+  .topnav {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-top: max(.55rem, env(safe-area-inset-top));
+  }
+  .app {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+
+  /* topnav: controles quebram em vez de vazar pela borda (botão Iniciar/Parar gasta $) */
+  .ctrl { flex-wrap: wrap; }
+
+  /* card-head: h2 + count + subtabs + info caem para linhas extras em vez de cortar */
+  .card-head { flex-wrap: wrap; row-gap: .35rem; }
+
+  /* meta "Espelhando" dos leaders não corta à direita */
+  .leader-row { flex-wrap: wrap; }
+
+  /* o wrapper não rola mais na horizontal — os cartões cabem na largura */
+  .scroll { overflow-x: visible; }
+
+  /* tabela → blocos empilhados */
+  .scroll table { display: block; }
+  .scroll thead { display: none; }
+  .scroll tbody { display: block; }
+  .scroll tbody tr {
+    display: block;
+    margin: .5rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-2);
+  }
+  .scroll tbody td {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+    padding: .4rem .6rem;
+    border-bottom: 1px solid rgba(255,255,255,.04);
+    text-align: right;
+    white-space: normal;
+  }
+  .scroll tbody tr td:last-child { border-bottom: 0; }
+  .scroll tbody td:not([colspan])::before {
+    content: attr(data-label);
+    color: var(--muted); font-weight: 500;
+    text-align: left; white-space: nowrap;
+  }
+  /* empty state ("Nenhuma posição.") ocupa o cartão inteiro, centralizado */
+  .scroll tbody td[colspan] { display: block; text-align: center; }
+
+  /* desfaz o table-layout fixo e o clamp de largura do tbl-pos no modo cartão */
+  .tbl-pos { table-layout: auto; }
+  .tbl-pos td[data-label] { width: auto; overflow: visible; text-overflow: clip; }
+
+  /* O EXTRATO no mobile vira LISTA DE CARDS (não tabela): o JSX (Extrato.jsx) só
+     renderiza esta lista quando useIsMobile() (≤640px); no desktop continua a
+     .tbl-extrato. Layout puro — reusa --bg-2/--border/--muted e .tag/.pos/.neg,
+     sem cor/fonte/token novo. Cada lançamento full-width: badge + valor (sem
+     truncar), descrição inteira, e data/hora + saldo acumulado. */
+  .extrato-card {
+    margin: .5rem; padding: .45rem .6rem;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--bg-2);
+  }
+  .extrato-card .row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+  .extrato-card .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .extrato-card .desc {
+    color: var(--text); font-weight: 500; margin: .3rem 0;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  .extrato-card .meta { color: var(--muted); font-size: .72rem; }
+  .extrato-card .meta .saldo { font-variant-numeric: tabular-nums; }
+
+  /* Âncoras Saldo anterior / Saldo do período: realce sutil, como a tr.saldo-anchor
+     do desktop (fundo --bg-2, peso 600). */
+  .extrato-anchor {
+    display: flex; justify-content: space-between; gap: .75rem;
+    margin: .5rem; padding: .4rem .6rem;
+    border-radius: 8px; background: var(--bg-2); font-weight: 600;
+  }
+  .extrato-anchor .val { font-variant-numeric: tabular-nums; }
+
+  /* Resumo "Totais do período": rodapé legível com Entradas/Saídas/Líquido inteiros. */
+  .extrato-resumo {
+    margin: .5rem; padding: .45rem .6rem;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--bg-2);
+  }
+  .extrato-resumo .row { display: flex; justify-content: space-between; gap: .75rem; padding: .12rem 0; }
+  .extrato-resumo .row.head { font-weight: 600; margin-bottom: .15rem; }
+  .extrato-resumo .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* "saldo atual" encostado à direita no header do extrato: no mobile o flex-wrap
+     do .card-head anula o efeito do .spacer, então recolocamos via margin-left. */
+  .extrato-wrap .card-head .info { margin-left: auto; }
+
+  /* a célula Mercado tem um .ellipsis que limita a largura — solta no cartão.
+     overflow-wrap: anywhere garante quebra mesmo em slugs longos sem espaço. */
+  .scroll td .ellipsis {
+    display: inline; white-space: normal; max-width: 100%;
+    overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+  }
+
+  /* Visão geral no mobile: foco nas 6 caixas KPI. Posições em aberto,
+     Composição da carteira e Top traders já têm espaço próprio
+     (abas Posições/Histórico). */
+  #positionsCard, .col-side { display: none; }
+
+  /* KPIs compactos: cada card usa grid 2-col interno (label+sub à esquerda,
+     valor à direita). Label tem fonte do "Desporto" (1.15rem, weight 600,
+     normal-case). Seletores usam filho direto (.kpi > .label) pra não
+     vazar para .label aninhados em .compos-item (lista de categorias). */
+  .kpi-row {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;          /* override do 1fr herdado de @980px */
+    gap: .75rem;
+  }
+  .kpi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label value"
+      "sub   value"
+      "extra extra";
+    align-items: center;
+    column-gap: 1rem;
+    row-gap: 0;
+    padding: .55rem .8rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+  }
+  .kpi > .label {
+    grid-area: label; align-self: end;
+    font-size: 1.15rem; font-weight: 600;
+    text-transform: none; letter-spacing: 0;
+    color: var(--text); margin: 0; line-height: 1.15;
+  }
+  .kpi > .sub {
+    grid-area: sub; align-self: start;
+    font-size: .65rem; margin: 0; line-height: 1.25;
+  }
+  .kpi > .value {
+    grid-area: value; text-align: right;
+    font-size: 1.35rem; line-height: 1.1;
+  }
+  .kpi > .progress { grid-area: extra; margin-top: .35rem; }
+
+  /* Composição: layout vertical, cresce conforme a lista. Reseta align-self
+     do label/sub (que em flex-column iria empurrar para direita/esquerda
+     no eixo cruzado). */
+  #kCompos {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    align-items: stretch;
+    padding: .55rem .75rem;
+  }
+  #kCompos > .label { align-self: stretch; }
+  /* "Desporto" (líder) e "88% · N categorias" ficam redundantes com a lista
+     completa abaixo da barra — escondidos só no mobile. */
+  #kCompos > .value,
+  #kCompos > .sub { display: none; }
+  #kCompos .compos-bar { margin: .35rem 0 .5rem; }
+  .compos-list-mini { display: flex; }
+}

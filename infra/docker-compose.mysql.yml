@@ -1,0 +1,41 @@
+# MySQL 8.0 para o the-oracle-bot.
+#
+# Rode a partir da RAIZ do repo (assim o compose lê o .env da raiz):
+#   docker compose -f infra/docker-compose.mysql.yml up -d
+#
+# Segurança: a porta é publicada SÓ em 127.0.0.1 (loopback) — sem auth exposta na rede,
+# mesmo modelo do dashboard. Em dev local, acesse o banco da VPS via túnel SSH:
+#   ssh -L 3306:127.0.0.1:3306 <vps>
+#
+# Defaults do servidor casam com o schema: utf8mb4, UTC, STRICT (cinto + suspensório
+# por cima do COLLATE por tabela e do sql_mode do runner/DAL).
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: oracle-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+      - --sql-mode=STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION
+    environment:
+      # Senhas via .env (gitignored) — NUNCA commitadas.
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?defina MYSQL_ROOT_PASSWORD no .env}
+      MYSQL_DATABASE: ${DB_NAME:-the_oracle_bot}
+      MYSQL_USER: ${DB_USER:-oracle}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
+    volumes:
+      - oracle-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  oracle-mysql-data:
+    name: oracle-mysql-data

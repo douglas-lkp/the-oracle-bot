@@ -1,0 +1,811 @@
+/* ============================================================
+   v3.css — design system "Oracle" (G·Sight desktop).
+   Tudo escopado em .ds para não vazar pra outras abas legacy.
+   Fonte alinhada com styles.css (ui-monospace) por preferência
+   do usuário — mesma leitura da aba Futuro.
+   ============================================================ */
+
+#v3-topnav-root { font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+.ds {
+  --bg:        #0a0e15;
+  --bg-2:      #0e131c;
+  --surf:      #131927;
+  --surf-2:    #181f30;
+  --surf-hi:   #1f2638;
+  --line:      #232b3d;
+  --line-2:    #1a2032;
+  --line-bri:  #2e3852;
+
+  --ink:       #e6e9f0;
+  --ink-2:     #c4c8d2;
+  --ink-dim:   #8a91a3;
+  --ink-faint: #5e6578;
+  --ink-ghost: #3d4358;
+
+  --amber:     #ff8a1c;
+  --amber-2:   #ffaa55;
+  --amber-bg:  rgba(255, 138, 28, .12);
+
+  --matrix:    #00d97a;
+  --matrix-2:  #4dff9b;
+  --matrix-bg: rgba(0, 217, 122, .14);
+
+  --pos:       #5fc467;
+  --pos-bg:    rgba(95, 196, 103, .14);
+  --neg:       #ef5a5a;
+  --neg-bg:    rgba(239, 90, 90, .14);
+  --info:      #5db0ff;
+  --info-bg:   rgba(93, 176, 255, .14);
+  --warn:      #f3b53a;
+  --warn-bg:   rgba(243, 181, 58, .14);
+
+  --c-sports:   #5db0ff;
+  --c-politics: #ff8a1c;
+  --c-crypto:   #00d97a;
+  --c-culture:  #d36cff;
+  --c-business: #f3b53a;
+  --c-world:    #ef5a5a;
+
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.ds *,
+.ds *::before,
+.ds *::after { box-sizing: border-box; }
+
+/* Mantemos a classe .mono pra compat, mas hoje ela só estabelece tnum. */
+.ds .mono { font-feature-settings: "tnum" 1, "zero" 1; }
+
+/* TOP NAV ---------------------------------------------------- */
+.ds-nav {
+  display: flex; align-items: center;
+  height: 44px; padding: 0 18px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--line);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: var(--ink);
+}
+.ds-nav .brand {
+  display: flex; align-items: baseline;
+  padding-right: 18px; margin-right: 18px;
+  border-right: 1px solid var(--line);
+  height: 28px;
+}
+/* Brand "The Oracle" mantém a identidade do legacy: verde matrix + glow.
+   Explícito aqui pra não depender da cascade do styles.css. */
+.ds-nav .brand .name {
+  font-family: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 22px;
+  letter-spacing: .01em;
+  color: #eaffea;
+  text-shadow:
+    0 0 2px rgba(200,255,210,.95),
+    0 0 6px rgba(0,255,65,.85),
+    0 0 14px rgba(0,255,65,.55),
+    0 0 28px rgba(0,255,65,.22);
+}
+.ds-nav .brand .name .v {
+  font-family: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+  color: #eaffea;
+  opacity: .85;
+  font-weight: 400;
+  font-size: 9px;
+  letter-spacing: 0;
+  filter: blur(.7px);
+  text-shadow:
+    0 0 1px rgba(200,255,210,.9),
+    0 0 4px rgba(0,255,65,.75),
+    0 0 10px rgba(0,255,65,.45),
+    0 0 20px rgba(0,255,65,.2);
+}
+.ds-nav .sb {
+  background: var(--warn); color: var(--bg-2);
+  font-size: 10px; font-weight: 700; letter-spacing: .15em;
+  padding: 3px 8px; border-radius: 2px;
+  margin-right: 18px;
+}
+.ds-nav .tabs { display: flex; align-items: stretch; height: 100%; }
+.ds-nav .tab {
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 14px;
+  font-size: 13px; color: var(--ink-dim);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.ds-nav .tab:hover { color: var(--ink-2); }
+.ds-nav .tab.active { color: var(--ink); border-bottom-color: var(--matrix); cursor: default; }
+.ds-nav .tab .badge {
+  background: var(--neg); color: #fff;
+  font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  font-size: 9px; padding: 0 5px; border-radius: 999px;
+  line-height: 14px; min-width: 14px; text-align: center;
+}
+.ds-nav .right {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 14px;
+  color: var(--ink-dim); font-size: 12px;
+}
+.ds-nav .right .status { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.ds-nav .right .ds-dot-status {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--matrix);
+}
+.ds-nav .right .ds-dot-status.off  { background: var(--ink-ghost); }
+.ds-nav .right .ds-dot-status.warn { background: var(--warn); }
+
+/* RUNNING CONFIG STRIP --------------------------------------- */
+/* Aparece abaixo do TopNav só quando o bot está rodando. Padrão tabular
+   (uma célula por dado, divisor vertical), espelhando a strip legacy. */
+.ds-runstrip {
+  display: flex; align-items: stretch;
+  height: 30px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line-bri);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: var(--ink);
+}
+.ds-runstrip .item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 22px;
+  border-right: 1px solid var(--line-bri);
+  height: 100%;
+}
+.ds-runstrip .item .k {
+  color: var(--ink-faint);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.ds-runstrip .item .v { color: var(--ink); font-size: 14px; font-weight: 700; }
+
+/* COMMON CARD ------------------------------------------------ */
+.ds-card {
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+/* BUTTONS ---------------------------------------------------- */
+.ds-btn {
+  padding: 5px 12px; font-size: 12px; font-weight: 500;
+  background: var(--surf); color: var(--ink);
+  border: 1px solid var(--line);
+  cursor: pointer; border-radius: 3px;
+  font-family: inherit;
+}
+.ds-btn:hover:not(:disabled) { background: var(--surf-hi); }
+.ds-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ds-btn.danger { color: var(--neg); border-color: rgba(239,90,90,.3); background: var(--surf); }
+.ds-btn.danger:hover:not(:disabled) { background: rgba(239,90,90,.08); }
+
+/* BANNERS ---------------------------------------------------- */
+.ds-banner {
+  display: flex; align-items: center; gap: 12px;
+  padding: .55rem .85rem;
+  margin: 1rem 1rem 0;
+  border-radius: 6px;
+  font-size: .78rem;
+  border: 1px solid var(--line);
+}
+.ds-banner.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(243,181,58,.3); }
+.ds-banner.neg  { background: var(--neg-bg);  color: var(--neg);  border-color: rgba(239,90,90,.3); }
+.ds-banner.info { background: var(--info-bg); color: var(--info); border-color: rgba(93,176,255,.3); }
+
+/* ============================================================
+   DashboardG (corpo, sem chrome)
+   ============================================================ */
+.dg-body { padding: 14px 18px 8px; }
+
+/* Hero */
+.dg-hero {
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 14px 18px 12px;
+  margin-bottom: 12px;
+  display: grid; grid-template-columns: 280px 1fr;
+  gap: 18px; align-items: center;
+}
+.dg-hero-l .k { font-size: 10.5px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .1em; }
+.dg-hero-l .v {
+  font-size: 32px; line-height: 1; color: var(--ink);
+  letter-spacing: -0.02em;
+  margin-top: 6px;
+}
+.dg-hero-l .v.pos { color: var(--matrix); }
+.dg-hero-l .v.neg { color: var(--neg); }
+.dg-hero-l .delta {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin-top: 8px;
+  font-size: 11.5px; color: var(--ink-dim);
+}
+.dg-hero-l .delta .pos { color: var(--matrix); background: var(--matrix-bg); padding: 2px 6px; border-radius: 2px; }
+.dg-hero-l .delta .neg { color: var(--neg);    background: var(--neg-bg);    padding: 2px 6px; border-radius: 2px; }
+.dg-hero-l .breakdown {
+  margin-top: 12px;
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+.dg-hero-l .breakdown .col .lbl { font-size: 10px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .1em; }
+.dg-hero-l .breakdown .col .num { font-size: 14px; color: var(--ink); margin-top: 2px; }
+.dg-hero-l .breakdown .col .num.pos { color: var(--matrix); }
+.dg-hero-l .breakdown .col .num.neg { color: var(--neg); }
+.dg-hero-r { position: relative; }
+.dg-hero-r .pchooser {
+  position: absolute; top: 0; right: 0;
+  display: flex; gap: 2px;
+  background: var(--surf-2); border-radius: 3px; padding: 2px;
+  font-size: 10.5px;
+}
+.dg-hero-r .pchooser span {
+  padding: 2px 8px; color: var(--ink-dim); border-radius: 2px;
+  cursor: pointer;
+}
+.dg-hero-r .pchooser span.active { background: var(--surf-hi); color: var(--ink); }
+.dg-axis {
+  display: flex; justify-content: space-between;
+  margin-top: 4px;
+  color: var(--ink-faint); font-size: 10px;
+}
+.dg-empty-chart {
+  height: 140px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--ink-faint); font-size: 12px;
+}
+/* AreaChart: overlays HTML sobre o SVG (rótulos do eixo Y + valor no ponto final),
+   posicionados por top:% para não distorcer com preserveAspectRatio="none". */
+.ac-wrap { position: relative; }
+.ac-y {
+  position: absolute; left: 2px; transform: translateY(-50%);
+  font-size: 9px; color: var(--ink-faint);
+  font-variant-numeric: tabular-nums; letter-spacing: .02em;
+  pointer-events: none;
+}
+.ac-end {
+  position: absolute; right: 6px; transform: translateY(-50%);
+  font-size: 10px; font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  pointer-events: none;
+}
+
+/* realizado / não-realizado agora moram no topo do quadro de reconciliação (à direita
+   do separador vertical), cada um na sua linha — ver .dg-hero-recon abaixo. */
+
+/* Quadro de reconciliação Bullpen — coluna do meio do hero, logo à direita dos KPIs
+   (o border-left é o separador vertical); o gráfico vai pro fim e encolhe pra caber.
+   Mostra a ponte: P&L Bullpen + taxa (negativa) = nosso P&L total (caixa real). */
+.dg-hero.has-recon { grid-template-columns: 280px 230px 1fr; }
+.dg-hero-recon {
+  align-self: stretch;
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  display: flex; flex-direction: column; justify-content: center; gap: 7px;
+}
+.dg-hero-recon .rc-title {
+  font-size: 10px; color: var(--ink-faint);
+  text-transform: uppercase; letter-spacing: .1em; margin-bottom: 2px;
+}
+.dg-hero-recon .rc-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  font-size: 11.5px; color: var(--ink-dim);
+}
+.dg-hero-recon .rc-val { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dg-hero-recon .rc-val.neg { color: var(--neg); }
+.dg-hero-recon .rc-val.pos { color: var(--matrix); }
+.dg-hero-recon .rc-sep { height: 1px; background: var(--line); margin: 4px 0; }
+.dg-hero-recon .rc-row.rc-total { font-size: 12px; }
+.dg-hero-recon .rc-row.rc-total .rc-lbl { color: var(--ink); }
+
+/* Desktop estreito: mantém tudo dentro do hero (nunca vira faixa nova) — só aperta
+   as colunas da esquerda e deixa o gráfico encolher mais. */
+@media (max-width: 980px) {
+  .dg-hero.has-recon { grid-template-columns: 240px 220px 1fr; gap: 12px; }
+}
+
+/* KPI strip */
+.dg-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.dg-kpi {
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+.dg-kpi .k { font-size: 10.5px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .08em; }
+.dg-kpi .v {
+  font-size: 18px; color: var(--ink); margin-top: 4px;
+  letter-spacing: -0.01em;
+}
+.dg-kpi .v.pos { color: var(--matrix); }
+.dg-kpi .v.neg { color: var(--neg); }
+.dg-kpi .v.amber { color: var(--amber); }
+.dg-kpi .v .u { font-size: 11px; color: var(--ink-faint); margin-left: 4px; letter-spacing: 0; }
+.dg-kpi .s { font-size: 11px; color: var(--ink-dim); margin-top: 3px; }
+.dg-kpi .s .pos { color: var(--matrix); }
+.dg-kpi .s .neg { color: var(--neg); }
+
+/* widget grid */
+.dg-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dg-grid:last-child { margin-bottom: 0; }
+.dg-widget {
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.dg-widget header {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex; align-items: baseline; gap: 12px;
+}
+.dg-widget header h3 {
+  margin: 0;
+  font-size: 12.5px; font-weight: 600; color: var(--ink);
+  letter-spacing: .01em;
+}
+.dg-widget header .meta { margin-left: auto; color: var(--ink-faint); font-size: 11px; }
+.dg-widget .pad { padding: 8px 14px; }
+/* Row 1: altura travada pra caber tudo em uma tela; conteúdo excedente é
+   cortado em vez de empurrar o layout. Row 2 tem conteúdo limitado (gauge e
+   histograma fixos, próximas resoluções capadas em 3) → altura segue o
+   conteúdo, sem faixa em branco no rodapé. */
+.dg-grid > .dg-widget:nth-child(-n+3) { height: 215px; }
+.dg-grid + .dg-grid > .dg-widget       { height: auto; }
+.dg-grid > .dg-widget > .pad { flex: 1; overflow: hidden; }
+.dg-widget .empty {
+  padding: 20px 14px;
+  text-align: center;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+}
+
+/* category legend */
+.dg-legend { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; }
+.dg-legend .row {
+  display: grid; grid-template-columns: 12px 1fr auto auto; gap: 6px; align-items: center;
+  padding: 1px 0;
+}
+.dg-legend .row .sw { width: 8px; height: 8px; border-radius: 2px; }
+.dg-legend .row .lbl { color: var(--ink); }
+.dg-legend .row .val { color: var(--ink); }
+.dg-legend .row .pct { color: var(--ink-faint); font-size: 10.5px; min-width: 32px; text-align: right; }
+
+/* expiry bars */
+.dg-expiry { display: flex; flex-direction: column; gap: 5px; }
+.dg-expiry .row { display: grid; grid-template-columns: 52px 1fr 84px; gap: 10px; align-items: center; }
+.dg-expiry .row .lbl { font-size: 11px; color: var(--ink); }
+.dg-expiry .row .track {
+  position: relative; height: 6px; background: var(--surf-2); border-radius: 2px; overflow: hidden;
+}
+.dg-expiry .row .fill { position: absolute; top: 0; bottom: 0; left: 0; }
+.dg-expiry .row .meta { font-size: 11px; color: var(--ink-dim); text-align: right; }
+.dg-expiry .row .meta b { color: var(--ink); font-weight: 400; }
+
+/* exposure list */
+.dg-expo { display: flex; flex-direction: column; gap: 4px; }
+.dg-expo .row { display: grid; grid-template-columns: 1fr 60px 84px; gap: 10px; align-items: center; padding-bottom: 4px; border-bottom: 1px solid var(--line-2); }
+.dg-expo .row:last-child { border-bottom: none; padding-bottom: 0; }
+.dg-expo .row .name {
+  color: var(--ink); font-size: 11.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dg-expo .row .name .cat {
+  display: inline-block; width: 6px; height: 6px;
+  vertical-align: 2px; margin-right: 7px;
+}
+.dg-expo .row .bar {
+  position: relative; height: 4px; background: var(--surf-2); border-radius: 2px; overflow: hidden;
+}
+.dg-expo .row .bar .f { position: absolute; left: 0; top: 0; bottom: 0; }
+.dg-expo .row .val { font-size: 11.5px; color: var(--ink); text-align: right; }
+.dg-expo .row .val .pnl { display: block; font-size: 10px; }
+.dg-expo .row .val .pnl.pos { color: var(--matrix); }
+.dg-expo .row .val .pnl.neg { color: var(--neg); }
+
+/* mini gauge group */
+.dg-rates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dg-rates .g {
+  background: var(--bg-2); border: 1px solid var(--line-2);
+  border-radius: 3px; padding: 8px 8px 4px;
+  display: flex; flex-direction: column; align-items: center;
+}
+.dg-rates .g .sub {
+  font-size: 10px; color: var(--ink-faint); margin-top: 2px;
+  text-align: center; letter-spacing: .03em;
+}
+.dg-quality-foot {
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+}
+.dg-quality-foot .lbl { font-size: 10px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .08em; }
+.dg-quality-foot > div > div:last-child { font-size: 13px; margin-top: 2px; }
+.dg-quality-foot .pos { color: var(--matrix); }
+.dg-quality-foot .neg { color: var(--neg); }
+.dg-quality-foot .dim { color: var(--ink-dim); }
+
+/* mirror activity */
+.dg-act-grid { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 14px; }
+.dg-act-grid .big { font-size: 24px; color: var(--matrix); line-height: 1; }
+.dg-act-grid .big .u { color: var(--ink-faint); font-size: 11px; margin-left: 4px; }
+.dg-act-grid .dg-act-lbl { font-size: 10px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .08em; }
+.dg-act-grid .dg-act-peak { color: var(--ink); font-size: 15px; }
+
+/* schedule (próximas resoluções) */
+.dg-sched { display: flex; flex-direction: column; }
+.dg-sched .row {
+  display: grid; grid-template-columns: 52px 1fr 86px;
+  gap: 10px; padding: 7px 14px;
+  border-bottom: 1px solid var(--line-2);
+  align-items: center;
+}
+.dg-sched .row:last-child { border-bottom: none; }
+.dg-sched .row .when { font-size: 11px; color: var(--matrix); text-align: right; }
+.dg-sched .row .name { font-size: 11.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-sched .row .name .out { color: var(--ink-faint); font-size: 10.5px; display: block; margin-top: 1px; }
+.dg-sched .row .val { font-size: 11.5px; text-align: right; color: var(--ink); }
+.dg-sched .row .val .pos { display: block; font-size: 10px; color: var(--matrix); }
+.dg-sched .row .val .neg { display: block; font-size: 10px; color: var(--neg); }
+
+/* ============================================================
+   Esconde a nav legacy (sempre — agora o TopNav universal v3
+   é o único navegador). Os botões legacy continuam no DOM
+   pra delegação de clique funcionar via document.querySelector.
+   ============================================================ */
+body > nav.topnav { display: none; }
+body:has(#view-overview.active) > #walletBanner { display: none !important; }
+#view-overview.active { background: var(--bg); }
+
+/* ============================================================
+   DashboardM2 — mobile (≤ 720px)
+   ============================================================ */
+
+/* BottomTabs vive fora de qualquer .view, fixa no rodapé. Escondida no
+   desktop; só aparece em mobile pra substituir a tab strip do TopNav. */
+.ds-mb-tabs {
+  display: none;
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 30;
+  background: var(--bg-2);
+  border-top: 1px solid var(--line);
+  padding: 6px 4px max(6px, env(safe-area-inset-bottom));
+  grid-template-columns: repeat(5, 1fr);
+  font-family: inherit;
+}
+.ds-mb-tabs .ds-mb-ind {
+  position: absolute;
+  top: 4px;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  left: 4px;
+  width: calc((100% - 8px) / 5);
+  transform: translateX(calc(var(--idx, 0) * 100%));
+  background: color-mix(in srgb, var(--matrix) 16%, transparent);
+  border-radius: 12px;
+  transition: transform .28s cubic-bezier(.4, 0, .2, 1), opacity .2s;
+  z-index: 0;
+  pointer-events: none;
+}
+.ds-mb-tabs .tab {
+  display: flex; align-items: center; justify-content: center;
+  padding: 8px 0;
+  background: transparent; border: 0;
+  color: var(--ink-faint);
+  font: inherit;
+  cursor: pointer;
+  position: relative;
+  z-index: 1;
+}
+.ds-mb-tabs .tab .ic {
+  font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 22px;
+  line-height: 1;
+  color: inherit;
+}
+.ds-mb-tabs .tab.active { color: var(--matrix); }
+.ds-mb-tabs .tab .badge {
+  position: absolute; top: -2px; right: 18%;
+  background: var(--neg); color: #fff;
+  font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  font-size: 9px; padding: 0 5px; border-radius: 999px;
+  line-height: 14px; min-width: 14px; text-align: center;
+}
+
+/* DashboardM2 body */
+.dm2 { background: var(--bg); }
+.dm2-body { padding: 12px 12px 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* Hero */
+.dm2-hero {
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px 14px 10px;
+}
+.dm2-hero .head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+}
+.dm2-hero .head .l .k {
+  font-size: 10px; color: var(--ink-faint);
+  text-transform: uppercase; letter-spacing: .1em;
+}
+.dm2-hero .head .l .v {
+  font-size: 30px; line-height: 1.05; color: var(--ink);
+  letter-spacing: -0.02em; margin-top: 4px;
+}
+.dm2-hero .head .l .v.pos { color: var(--matrix); }
+.dm2-hero .head .l .v.neg { color: var(--neg); }
+.dm2-hero .head .l .delta {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin-top: 6px; font-size: 11px; color: var(--ink-dim);
+}
+.dm2-hero .head .l .delta .pos { color: var(--matrix); background: var(--matrix-bg); padding: 1px 5px; border-radius: 2px; }
+.dm2-hero .head .l .delta .neg { color: var(--neg);    background: var(--neg-bg);    padding: 1px 5px; border-radius: 2px; }
+/* Sub-linha realizado · não-realizado — números coloridos sem o chip de fundo. */
+.dm2-hero .head .l .delta .n-pos { color: var(--matrix); }
+.dm2-hero .head .l .delta .n-neg { color: var(--neg); }
+.dm2-hero .head .l .delta .sep { color: var(--ink-faint); margin: 0 1px; }
+/* Quadro de reconciliação Bullpen (mobile) — empilhado abaixo da carteira. */
+.dm2-recon {
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.dm2-recon .rc-title {
+  font-size: 9.5px; color: var(--ink-faint);
+  text-transform: uppercase; letter-spacing: .1em;
+}
+.dm2-recon .rc-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  font-size: 11px; color: var(--ink-dim);
+}
+.dm2-recon .rc-val { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dm2-recon .rc-val.neg { color: var(--neg); }
+.dm2-recon .rc-val.pos { color: var(--matrix); }
+.dm2-recon .rc-sep { height: 1px; background: var(--line); margin: 3px 0; }
+.dm2-recon .rc-row.rc-total .rc-lbl { color: var(--ink); }
+.dm2-hero .head .r { text-align: right; min-width: 80px; }
+.dm2-hero .head .r .k {
+  font-size: 9.5px; color: var(--ink-faint);
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.dm2-hero .head .r .v { font-size: 18px; color: var(--ink); margin-top: 2px; }
+.dm2-hero .head .r .v.amber { color: var(--amber); }
+.dm2-hero .head .r .s { font-size: 10px; color: var(--ink-dim); margin-top: 2px; }
+
+.dm2-hero .pchooser {
+  display: flex; gap: 2px;
+  margin-top: 10px;
+  background: var(--surf-2); border-radius: 3px; padding: 2px;
+  font-size: 10.5px;
+  width: 100%;
+}
+.dm2-hero .pchooser span {
+  flex: 1; text-align: center;
+  padding: 4px 6px;
+  color: var(--ink-dim);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.dm2-hero .pchooser span.active { background: var(--surf-hi); color: var(--ink); }
+
+.dm2-hero .chart { margin-top: 8px; }
+.dm2-hero .chart .axis {
+  display: flex; justify-content: space-between;
+  margin-top: 4px;
+  color: var(--ink-faint); font-size: 10px;
+}
+.dm2-hero .chart .empty-chart {
+  height: 90px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--ink-faint); font-size: 11.5px;
+}
+
+.dm2-hero .wallet {
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+.dm2-hero .wallet .c .l {
+  font-size: 9.5px; color: var(--ink-faint);
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.dm2-hero .wallet .c .v { font-size: 14px; color: var(--ink); margin-top: 2px; }
+.dm2-hero .wallet .c .v.pos { color: var(--matrix); }
+.dm2-hero .wallet .c .v.neg { color: var(--neg); }
+
+/* Segmented control (lentes) */
+.dm2-seg {
+  display: flex;
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px;
+  gap: 2px;
+}
+.dm2-seg .s {
+  flex: 1;
+  padding: 7px 6px;
+  text-align: center;
+  font: inherit; font-size: 12px;
+  color: var(--ink-dim);
+  background: transparent; border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dm2-seg .s.active { background: var(--surf-hi); color: var(--ink); font-weight: 500; }
+
+/* Lens panel */
+.dm2-lens {
+  background: var(--surf);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.dm2-lens header {
+  display: flex; align-items: baseline; gap: 10px;
+  padding: 12px 14px 8px;
+  border-bottom: 1px solid var(--line-2);
+}
+.dm2-lens header h3 {
+  margin: 0; font-size: 13px; font-weight: 600; color: var(--ink);
+}
+.dm2-lens header .meta {
+  margin-left: auto; color: var(--ink-faint); font-size: 11px;
+}
+.dm2-lens .pad { padding: 12px 14px 16px; }
+.dm2-lens .empty {
+  padding: 20px 14px;
+  text-align: center;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+}
+
+/* Composição */
+.dm2-lens .composicao {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+.dm2-lens .composicao .legend {
+  width: 100%;
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 12px;
+}
+.dm2-lens .composicao .legend .row {
+  display: grid; grid-template-columns: 12px 1fr auto auto; gap: 8px; align-items: center;
+  padding: 3px 0;
+}
+.dm2-lens .composicao .legend .row .sw { width: 9px; height: 9px; border-radius: 2px; }
+.dm2-lens .composicao .legend .row .lbl { color: var(--ink); }
+.dm2-lens .composicao .legend .row .val { color: var(--ink); font-size: 11.5px; }
+.dm2-lens .composicao .legend .row .pct {
+  color: var(--ink-faint); font-size: 11px;
+  min-width: 34px; text-align: right;
+}
+
+/* Horizonte */
+.dm2-lens .horizonte { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
+.dm2-lens .horizonte .row {
+  display: grid; grid-template-columns: 60px 1fr 86px; gap: 10px; align-items: center;
+}
+.dm2-lens .horizonte .row .lbl { font-size: 12px; color: var(--ink); }
+.dm2-lens .horizonte .row .track {
+  position: relative; height: 8px;
+  background: var(--surf-2); border-radius: 2px; overflow: hidden;
+}
+.dm2-lens .horizonte .row .track .f { position: absolute; top: 0; bottom: 0; left: 0; }
+.dm2-lens .horizonte .row .meta {
+  font-size: 11.5px; color: var(--ink-dim); text-align: right;
+}
+.dm2-lens .horizonte .row .meta b { color: var(--ink); font-weight: 400; }
+
+/* Qualidade */
+.dm2-lens .qualidade {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+}
+.dm2-lens .qualidade .g {
+  background: var(--bg-2); border: 1px solid var(--line-2);
+  border-radius: 6px;
+  padding: 10px 8px 6px;
+  display: flex; flex-direction: column; align-items: center;
+}
+.dm2-lens .qualidade .g .sub {
+  font-size: 10.5px; color: var(--ink-faint); margin-top: 4px; text-align: center;
+}
+.dm2-lens .quality-foot {
+  margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+}
+.dm2-lens .quality-foot .lbl {
+  font-size: 9.5px; color: var(--ink-faint);
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.dm2-lens .quality-foot > div > div:last-child { font-size: 15px; margin-top: 3px; }
+.dm2-lens .quality-foot .pos { color: var(--matrix); }
+.dm2-lens .quality-foot .neg { color: var(--neg); }
+.dm2-lens .quality-foot .dim { color: var(--ink-dim); }
+
+/* Atividade */
+.dm2-lens .atividade .head-row {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: end;
+  padding-bottom: 10px;
+}
+.dm2-lens .atividade .head-row .lbl {
+  font-size: 9.5px; color: var(--ink-faint);
+  text-transform: uppercase; letter-spacing: .1em;
+}
+.dm2-lens .atividade .head-row .big {
+  font-size: 26px; color: var(--matrix); line-height: 1; margin-top: 3px;
+}
+.dm2-lens .atividade .head-row .big .u {
+  color: var(--ink-faint); font-size: 11px; margin-left: 5px;
+}
+.dm2-lens .atividade .head-row .col { text-align: right; }
+.dm2-lens .atividade .head-row .col .v { color: var(--ink); font-size: 13px; margin-top: 2px; }
+.dm2-lens .atividade .axis {
+  display: flex; justify-content: space-between;
+  margin-top: 6px;
+  color: var(--ink-faint); font-size: 10px;
+}
+
+/* ============================================================
+   Media query mobile (≤ 720px) — compacta TopNav, mostra BottomTabs.
+   ============================================================ */
+@media (max-width: 720px) {
+  /* TopNav: esconde tabs (BottomTabs assume), encolhe wordmark, comprime
+     padding. Mantém SANDBOX badge, status pill e Parar (kill switch). */
+  .ds-nav {
+    height: 42px;
+    padding: 0 10px;
+  }
+  .ds-nav .brand {
+    padding-right: 10px;
+    margin-right: 8px;
+  }
+  .ds-nav .brand .name { font-size: 18px; }
+  .ds-nav .sb {
+    margin-right: 8px;
+    font-size: 9px;
+    padding: 2px 6px;
+    letter-spacing: .12em;
+  }
+  .ds-nav .tabs { display: none; }
+  .ds-nav .right { gap: 8px; font-size: 11px; }
+  .ds-nav .right .status { font-size: 11px; }
+  .ds-nav .right .ds-btn { padding: 4px 9px; font-size: 11px; }
+
+  /* ConfigStrip (Valor/Venc/Balanceado): comprime — sem 22px de padding. */
+  .ds-runstrip .item { padding: 0 10px; gap: 6px; }
+  .ds-runstrip .item .k { font-size: 9.5px; }
+  .ds-runstrip .item .v { font-size: 12px; }
+
+  /* DashboardG é desktop-only — em mobile o roteamento monta DashboardM2.
+     A view-overview ganha o BG da .ds para não vazar o cinza legacy. */
+  .dg-body { display: none; }
+
+  /* Mostra a barra inferior. */
+  .ds-mb-tabs { display: grid; }
+
+  /* Folga inferior pra conteúdo não ficar atrás da BottomTabs.
+     ~64px (tab + safe area) cobre todos os layouts. */
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}

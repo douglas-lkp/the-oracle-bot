@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d10" />
+    <title>The Oracle</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/v3-bundle.css" />
+    <script src="/api/runtime-config.js"></script>
+  </head>
+  <body>
+    <div id="v3-topnav-root" class="ds"></div>
+    <nav class="topnav">
+      <span class="brand">The&nbsp;Oracle</span>
+      <span class="brand-version" id="brandVersion"></span>
+      <span class="sandbox-badge">SANDBOX</span>
+      <div class="tabs" role="tablist">
+        <button class="tab" data-view="config">Jack In</button>
+        <button class="tab" data-view="history">Passado</button>
+        <button class="tab active" data-view="overview">Presente</button>
+        <button class="tab" data-view="positions">Futuro <span class="badge" id="navPosCount">0</span></button>
+        <button class="tab" data-view="extrato">Extrato</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="ctrl">
+        <span class="bot-status" id="botStatus">verificando…</span>
+        <button class="btn btn-danger" id="btnStop" disabled>Parar</button>
+      </div>
+    </nav>
+
+    <div id="walletBanner" class="banner" style="display:none"></div>
+
+    <!-- ========= Visão geral (v3 React) ========= -->
+    <section class="view active" id="view-overview">
+      <div id="v3-presente-root"></div>
+    </section>
+
+    <!-- ========= Posições (full) ========= -->
+    <section class="view" id="view-positions">
+      <main style="padding:1rem">
+        <section class="card">
+          <div class="card-head">
+            <h2>Posições em aberto · visão completa</h2>
+            <span class="count" id="positionsCount2">(0)</span>
+            <div class="subtabs" style="margin-left:.6rem">
+              <button class="subtab active" data-filter="all">Todas</button>
+              <button class="subtab" data-filter="up">Em alta</button>
+              <button class="subtab" data-filter="redeem">Resgatável</button>
+            </div>
+            <div class="spacer"></div>
+            <span class="info muted-2">igual ao painel da visão geral, com mais espaço para colunas</span>
+          </div>
+          <div class="scroll">
+            <table class="tbl-pos">
+              <thead>
+                <tr>
+                  <th data-sort-key="market" data-sort-type="text">Mercado</th>
+                  <th data-sort-key="outcome" data-sort-type="text">Opção</th>
+                  <th data-sort-key="invested" data-sort-type="num"><span class="col-total" id="totInvested2">—</span>Investido</th>
+                  <th data-sort-key="shares" data-sort-type="num">Cotas</th>
+                  <th data-sort-key="current_price" data-sort-type="num">Preço</th>
+                  <th data-sort-key="value" data-sort-type="num"><span class="col-total" id="totValue2">—</span>Valor</th>
+                  <th data-sort-key="unrealized_pnl" data-sort-type="num"><span class="col-total" id="totPnl2">—</span>P/L</th>
+                  <th data-sort-key="end_date_iso" data-sort-type="date">Vence em</th>
+                  <th data-sort-key="redeemable" data-sort-type="num">Status</th>
+                </tr>
+              </thead>
+              <tbody id="positionsBody2">
+                <tr><td colspan="9" class="empty">Carregando…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </section>
+
+    <!-- ========= Histórico ========= -->
+    <section class="view" id="view-history">
+      <main style="padding:1rem; display:flex; flex-direction:column; gap:1rem">
+        <section class="card collapsible collapsed" id="historyCard">
+          <div class="card-head">
+            <span class="card-toggle" aria-hidden="true">▾</span>
+            <h2>Histórico de trades</h2>
+            <span class="count" id="historyCount">(0)</span>
+          </div>
+          <div class="card-collapse">
+            <div class="card-tools">
+              <div class="subtabs">
+                <button class="subtab active" data-history-filter="effective">Com efeito</button>
+                <button class="subtab" data-history-filter="all">Todos</button>
+              </div>
+              <span class="history-loading muted" id="historyLoading" hidden>Carregando…</span>
+            </div>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data/Hora</th>
+                    <th>Lado</th>
+                    <th>Status</th>
+                    <th>Mercado</th>
+                    <th>Vencimento</th>
+                    <th>Opção</th>
+                    <th>Cotas</th>
+                    <th>Preço</th>
+                    <th>USD</th>
+                    <th>P/L</th>
+                  </tr>
+                </thead>
+                <tbody id="historyBody">
+                  <tr><td colspan="10" class="empty">Carregando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="card collapsible collapsed" id="leadersCard">
+          <div class="card-head">
+            <span class="card-toggle" aria-hidden="true">▾</span>
+            <h2>Espelhando · top traders</h2>
+            <span class="count" id="leadersCount">(—)</span>
+          </div>
+          <div class="card-collapse">
+            <div class="leader-list" id="leadersList">
+              <div class="empty">Carregando…</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card collapsible collapsed" id="activitiesCard">
+          <div class="card-head">
+            <span class="card-toggle" aria-hidden="true">▾</span>
+            <h2>Atividades</h2>
+            <span class="count" id="activitiesCount">(0)</span>
+            <div class="spacer"></div>
+            <span class="info muted-2">tentativas, falhas e pulos do bot (do log)</span>
+          </div>
+          <div class="card-collapse">
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Hora</th>
+                    <th>Tipo</th>
+                    <th>Mercado</th>
+                    <th>Opção</th>
+                    <th>Trader</th>
+                    <th>Tamanho</th>
+                    <th>Detalhe</th>
+                  </tr>
+                </thead>
+                <tbody id="activitiesBody">
+                  <tr><td colspan="7" class="empty">Carregando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </section>
+
+    <!-- ========= Logs ========= -->
+    <!-- ========= Jack In ========= -->
+    <section class="view" id="view-config">
+      <main class="jackin-layout" style="padding:1rem">
+        <section class="card">
+          <div class="jack-in-banner">
+            <img src="/img/jack-in.jpeg" alt="Jack In" />
+          </div>
+          <div class="card-head">
+            <h2 id="jackInTitle">Jack In</h2>
+            <div class="spacer"></div>
+            <span class="bot-status" id="configBotStatus">verificando…</span>
+          </div>
+          <div class="config-body">
+            <div class="config-block">
+              <h3>Trade básico</h3>
+              <div class="config-grid">
+                <label class="config-field">
+                  <span>Valor $</span>
+                  <input type="number" id="betAmountUsd" min="0.25" max="5" step="0.25" value="1" />
+                  <span class="config-hint">Valor fixo por trade copiado. Teto de $5.</span>
+                </label>
+                <label class="config-field">
+                  <span>Vencimento (dias)</span>
+                  <input type="number" id="maxDurationDays" min="0" max="365" step="1" value="2" />
+                  <span class="config-hint">BUYs em mercados que vencem depois disso são ignorados. SELLs sempre executam.</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="sandbox-alert">
+              <strong>Modo SANDBOX ativo</strong> — o painel está rodando com
+              <code>BULLPEN_READ_ONLY=1</code>. Você pode clicar em <em>Iniciar</em>,
+              mas a Bullpen CLI rejeita qualquer trade real (BUYs e SELLs nunca executam de verdade).
+              Use pra testar UI, regras e logs sem risco.
+            </div>
+
+            <div class="config-block collapsible collapsed" id="advancedBlock">
+              <div class="config-block-head">
+                <span class="config-block-chevron" aria-hidden="true">▾</span>
+                <h3 class="config-block-title">Trade avançado</h3>
+              </div>
+              <div class="config-block-body">
+                <div class="option-row">
+                  <span class="option-title">Modo balanceado</span>
+                  <label class="switch" title="Liga/desliga o modo balanceado">
+                    <input type="checkbox" id="balancerEnabled" />
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+                <div class="config-hint">
+                  <p>
+                    Limita o risco antes de cada compra, em vez de copiar cego e gastar toda a banca
+                    numa sequência ruim. Distribui a exposição em três eixos, cada um como
+                    <b>% da carteira total</b>:
+                  </p>
+                  <ul>
+                    <li><b>Cap por mercado</b> — máximo concentrado em um único trade (mesmo mercado + outcome).</li>
+                    <li><b>Cap por trader</b> — máximo somado em todos os trades de um único trader copiado.</li>
+                    <li><b>Cap global</b> — máximo investido em posições abertas; o resto fica como reserva em caixa.</li>
+                  </ul>
+                  <p>
+                    Antes de cada BUY, o bot soma a exposição atual e compara com os caps.
+                    Se o trade cheio cabe, executa normal. Se passa do limite mas dá pra
+                    entrar com valor menor, escala para baixo até o piso de <b>$0.25</b>. Se nem
+                    isso cabe, pula.
+                  </p>
+                  <p class="config-hint-note">
+                    <b>SELLs nunca são bloqueadas</b> — vendas seguem o trader como sempre. Se o snapshot
+                    da carteira estiver indisponível ou desatualizado, o ciclo passa sem balancear
+                    (BUYs prosseguem com o valor fixo, como se o modo estivesse desligado).
+                  </p>
+                </div>
+                <div class="config-grid cap-fields hidden" id="capFields">
+                  <label class="config-field">
+                    <span>Cap por mercado (%)</span>
+                    <input type="number" id="capMarketPct" min="0" max="100" step="0.5" value="5" />
+                  </label>
+                  <label class="config-field">
+                    <span>Cap por trader (%)</span>
+                    <input type="number" id="capTraderPct" min="0" max="100" step="1" value="15" />
+                  </label>
+                  <label class="config-field">
+                    <span>Cap global (%)</span>
+                    <input type="number" id="capGlobalPct" min="0" max="100" step="1" value="80" />
+                  </label>
+                </div>
+                <div class="cap-fields hidden" id="layer2Fields">
+                  <div class="option-row">
+                    <span class="option-title">Camada 2 — alvo por portfolio do trader</span>
+                    <label class="switch" title="Liga/desliga a camada 2">
+                      <input type="checkbox" id="balancerLayer2Enabled" />
+                      <span class="switch-track"><span class="switch-thumb"></span></span>
+                    </label>
+                  </div>
+                  <div class="config-hint">
+                    <p>
+                      Em vez de só capar exposição, calcula o <b>peso real</b> de cada
+                      mercado no portfolio atual do trader e usa isso como teto extra
+                      por mercado: <code>min(peso × cap por trader, cap por mercado)</code>.
+                      Se o trader concentra 80% num único mercado, o bot replica essa
+                      concentração — capada pelos limites da camada 1.
+                    </p>
+                    <p class="config-hint-note">
+                      Custo: 1 chamada extra à bullpen por trader a cada
+                      ~10min (refresh). Trader sem portfolio mapeado → camada 1 vale sozinha.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="option-row">
+                  <span class="option-title">Mercados imediatos</span>
+                  <label class="switch" title="Liga/desliga a reserva para mercados de vencimento curto">
+                    <input type="checkbox" id="immediateMarketsEnabled" />
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+                <div class="config-hint">
+                  <p>
+                    Reserva uma fatia da banca só para <b>mercados de vencimento curto</b>
+                    (≤ o TTL configurado), pra não perder as compras rápidas dos stalkeados
+                    quando a banca do dia-a-dia já está comprometida. Funciona junto com o
+                    modo balanceado ou sozinho.
+                  </p>
+                  <ul>
+                    <li><b>% reservada</b> — fatia da banca dedicada aos mercados curtos. As compras normais não invadem essa reserva.</li>
+                    <li><b>TTL</b> — um mercado é "imediato" se vence dentro desse prazo.</li>
+                    <li><b>Liberar após</b> — horas sem nenhum sinal de stalkeado em mercado curto; passado esse tempo a reserva é liberada e as compras normais voltam a usar 100% da banca.</li>
+                  </ul>
+                  <p class="config-hint-note">
+                    As compras em mercados curtos só executam quando <b>algum stalkeado opera</b>
+                    naquele mercado no ciclo — o bot não inventa operações. Dentro do TTL, a regra
+                    ignora seletivamente a lista de exclusão (<code>updown-5m/15m</code>). Mercados
+                    de ~5min têm taxa de execução baixa pela latência (o filtro de idade de 5min
+                    continua valendo).
+                  </p>
+                </div>
+                <div class="config-grid cap-fields hidden" id="immediateFields">
+                  <label class="config-field">
+                    <span>% reservada</span>
+                    <input type="number" id="immediatePctFreeCash" min="0" max="100" step="1" value="20" />
+                  </label>
+                  <label class="config-field">
+                    <span>TTL (vencimento curto)</span>
+                    <select id="immediateTtlMin">
+                      <option value="5">5 min</option>
+                      <option value="30">30 min</option>
+                      <option value="60">1 h</option>
+                      <option value="120" selected>2 h</option>
+                      <option value="240">4 h</option>
+                    </select>
+                  </label>
+                  <label class="config-field">
+                    <span>Liberar após (h)</span>
+                    <input type="number" id="immediateIdleHours" min="0" max="168" step="1" value="2" />
+                  </label>
+                </div>
+
+                <div class="option-row">
+                  <span class="option-title">Gravar trades falhados</span>
+                  <label class="switch" title="Liga/desliga o registro de compras/vendas que falharam">
+                    <input type="checkbox" id="logFailedTrades" />
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+                <div class="config-hint">
+                  <p>
+                    Compras e vendas que <b>não executam</b> (saldo insuficiente, timeout,
+                    erro da API) não movem capital e <b>não entram</b> em nenhum cálculo de
+                    P&L, KPI ou extrato. Por padrão o bot não as grava no histórico.
+                  </p>
+                  <p class="config-hint-note">
+                    Ligado, passa a registrar <b>daqui pra frente</b> — o passado não é
+                    recuperável. Mesmo desligado, toda falha continua visível na aba
+                    <b>Atividade</b>.
+                  </p>
+                </div>
+
+                <div class="option-row">
+                  <span class="option-title">Registros falhados gravados: <b id="failedCount">…</b></span>
+                  <button class="btn btn-danger" id="purgeFailedBtn">Limpar registros falhados</button>
+                </div>
+                <div class="config-hint">
+                  <p class="config-hint-note">
+                    Apaga permanentemente os registros de trades que falharam (sem execução).
+                    Não afeta P&L nem KPIs e não pode ser desfeito.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="config-block config-actions">
+              <button class="btn btn-primary" id="btnStartInline">Iniciar</button>
+              <button class="btn btn-danger" id="btnStopInline" disabled>Parar</button>
+              <span class="bot-exit-msg" id="botExitMsg" style="display:none"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card collapsible" id="logsCard">
+          <div class="card-head">
+            <span class="card-toggle" aria-hidden="true">▾</span>
+            <h2>Logs do bot</h2>
+            <div class="spacer"></div>
+            <span class="info" id="logInfo"></span>
+          </div>
+          <div class="card-collapse">
+            <div class="log-toolbar">
+              <label>Nível mínimo:
+                <select id="logLevel">
+                  <option value="0">Todos</option>
+                  <option value="20">Debug+</option>
+                  <option value="30" selected>Info+</option>
+                  <option value="40">Aviso+</option>
+                  <option value="50">Erro+</option>
+                </select>
+              </label>
+              <label>Linhas:
+                <select id="logLimit">
+                  <option value="50">50</option>
+                  <option value="200" selected>200</option>
+                  <option value="500">500</option>
+                  <option value="2000">2000</option>
+                </select>
+              </label>
+              <button class="btn" id="btnRefreshLog">Atualizar</button>
+              <label><input type="checkbox" id="logAuto" checked /> Auto (5s)</label>
+            </div>
+            <div class="log-body" id="logBody"></div>
+          </div>
+        </section>
+      </main>
+    </section>
+
+    <!-- ========= Extrato — versão simples (React, montado em main.jsx) ========= -->
+    <section class="view" id="view-extrato">
+      <div id="v3-extrato-root"></div>
+    </section>
+
+    <div id="v3-bottomtabs-root" class="ds"></div>
+
+    <script src="/app.js"></script>
+    <script type="module" src="/v3-bundle.js"></script>
+  </body>
+</html>
