@@ -43,6 +43,19 @@ test("classifyMarket: vence além do TTL → normal", () => {
   assert.equal(classifyMarket("s", iso(3 * 60 * 60 * 1000), NOW, TTL), "normal"); // +3h
 });
 
+// Regressão do bug "endDate truncado": mercado que vence HOJE À NOITE (timestamp com
+// hora) não pode cair em "immediate" o dia inteiro. Com a fonte agora preferindo o
+// endDate com hora, classifyMarket recebe o instante real — fora da janela é "normal".
+test("classifyMarket: vence hoje à noite, manhã do mesmo dia, ttl=240 → normal", () => {
+  const manha = Date.parse("2026-06-06T15:00:00Z"); // ~12:00 BRT
+  assert.equal(classifyMarket("dota2", "2026-06-06T20:45:00Z", manha, 240), "normal"); // faltam ~345min
+});
+
+test("classifyMarket: vence hoje à noite, já dentro da janela ttl=240 → immediate", () => {
+  const tarde = Date.parse("2026-06-06T17:00:00Z"); // faltam 225min < 240
+  assert.equal(classifyMarket("dota2", "2026-06-06T20:45:00Z", tarde, 240), "immediate");
+});
+
 // ---------- computeReserveActive ----------
 
 test("computeReserveActive: null → false; recente → true; antigo → false", () => {
