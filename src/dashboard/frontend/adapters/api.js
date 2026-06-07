@@ -61,31 +61,63 @@ export function usePoll(url, intervalMs, adapter) {
 }
 
 /**
- * Variante de uso único: faz fetch(url) UMA vez no mount e nunca mais (sem
- * setInterval). Mesmo shape de retorno do usePoll ({ data, error, loading }).
- * Para telas estáticas onde polling não faz sentido — ex.: o Extrato, que só
- * muda quando uma posição resolve e fica montado o tempo todo.
+ * Variante sem polling em background: faz fetch(url) no mount e, se
+ * `opts.viewSelector` for dado, revalida toda vez que aquela view legacy fica
+ * ativa (transição inativo→ativo da classe .active) — stale-while-revalidate
+ * sob demanda. Mesmo shape de retorno do usePoll ({ data, error, loading }).
+ *
+ * É exatamente o frescor que importa quando você OLHA: zero requisições
+ * enquanto a aba está escondida; uma só ao entrar nela. Sem viewSelector, é o
+ * antigo "busca uma vez e nunca mais". Para telas que só mudam quando uma
+ * posição resolve e ficam montadas o tempo todo — ex.: o Extrato.
+ *
+ * A revalidação NÃO seta loading:true (preserva o snapshot em tela, não pisca
+ * "Carregando…") e engole erro de rede transitório (não troca a tabela boa por
+ * "Falha ao carregar"); só o fetch do mount expõe loading/erro.
  */
-export function useFetchOnce(url, adapter) {
+export function useFetchOnVisible(url, adapter, opts = {}) {
+  const { viewSelector } = opts;
   const [state, setState] = useState({ data: null, error: null, loading: true });
   const aliveRef = useRef(true);
 
   useEffect(() => {
     aliveRef.current = true;
-    (async () => {
+
+    async function load(revalidate) {
       try {
         const raw = await fetchJSON(url);
         if (!aliveRef.current) return;
         setState({ data: adapter ? adapter(raw) : raw, error: null, loading: false });
       } catch (err) {
         if (!aliveRef.current) return;
+        // Revalidação (aba reaberta): mantém o snapshot e ignora o erro — um
+        // blip de rede não deve apagar os dados que já estão na tela.
+        if (revalidate) return;
         setState((s) => ({ data: s.data, error: String(err?.message ?? err), loading: false }));
       }
-    })();
+    }
+
+    load(false);
+
+    let obs;
+    if (viewSelector) {
+      const el = document.querySelector(viewSelector);
+      if (el) {
+        let wasActive = el.classList.contains("active");
+        obs = new MutationObserver(() => {
+          const isActive = el.classList.contains("active");
+          if (isActive && !wasActive) load(true);
+          wasActive = isActive;
+        });
+        obs.observe(el, { attributes: true, attributeFilter: ["class"] });
+      }
+    }
+
     return () => {
       aliveRef.current = false;
+      if (obs) obs.disconnect();
     };
-  }, [url]);
+  }, [url, viewSelector]);
 
   return state;
 }

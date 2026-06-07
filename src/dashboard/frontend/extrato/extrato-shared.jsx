@@ -1,7 +1,7 @@
 // Helpers compartilhados da aba Extrato 2 — formatação, filtro de período e a
 // ponte com os dados reais (/api/extrato). Função pura + um hook de polling.
 import { useSyncExternalStore } from "react";
-import { useFetchOnce } from "../adapters/api.js";
+import { useFetchOnVisible } from "../adapters/api.js";
 
 // ── Helpers de formatação ──────────────────────────────────────────
 function pad(n) { return String(n).padStart(2, "0"); }
@@ -128,8 +128,10 @@ function adaptExtrato(raw) {
 }
 
 export function useExtrato() {
-  // Extrato é estático por sessão: busca UMA vez no load e não pola. O componente
-  // fica montado o tempo todo (ver ExtratoApp em main.jsx), então os dados e o
-  // filtro de período persistem entre idas/voltas sem refazer a requisição.
-  return useFetchOnce("/api/extrato", adaptExtrato);
+  // Busca no load e revalida ao reabrir a aba (stale-while-revalidate sob
+  // demanda — ver useFetchOnVisible). Sem polling em background: o componente
+  // fica montado o tempo todo (ver ExtratoApp em main.jsx) e o filtro de período
+  // persiste entre idas/voltas; o re-fetch só dispara quando #view-extrato volta
+  // a ficar ativa, momento em que o frescor importa.
+  return useFetchOnVisible("/api/extrato", adaptExtrato, { viewSelector: "#view-extrato" });
 }

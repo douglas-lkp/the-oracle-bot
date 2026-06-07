@@ -109,9 +109,9 @@ function BottomTabsApp() {
 // Extrato — extrato no tema padrão do dashboard. Montado SEMPRE: o container
 // pai (#view-extrato) já fica escondido por CSS (.view{display:none}) quando a
 // aba não está ativa, então não aparece por cima das outras. Manter montado faz
-// os dados e os filtros (período + ordenação) persistirem entre idas/voltas — e
-// como a busca é única (useFetchOnce, sem polling), não há custo de
-// "montado-mas-invisível".
+// os filtros (período + ordenação) persistirem entre idas/voltas — e como não
+// há polling em background (useFetchOnVisible: busca no load + revalida só
+// quando a aba reabre), não há custo de "montado-mas-invisível".
 function ExtratoApp() {
   return <Extrato />;
 }
