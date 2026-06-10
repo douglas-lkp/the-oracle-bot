@@ -109,7 +109,11 @@ export function DashboardG() {
   // ficam só para erros de canal (CLI ou painel sem servidor).
   const banners = [];
   const w = stats?.wallet;
-  if (w?.error && w?.stale && w?.lastSuccessAt) {
+  if (w?.authExpired) {
+    // Alerta máximo: sessão da Bullpen expirou — o bot parou de operar e a carteira não
+    // atualiza até reautenticar. Tem prioridade sobre o aviso de stale comum.
+    banners.push({ kind: "crit", msg: `🔴 SESSÃO EXPIRADA — o bot parou de operar e a carteira não atualiza. Faça login novamente: rode  bullpen login  no servidor.` });
+  } else if (w?.error && w?.stale && w?.lastSuccessAt) {
     banners.push({ kind: "warn", msg: `⚠ Carteira desatualizada — exibindo snapshot de ${fmtAge(w.lastSuccessAt)}. Causa: ${w.error}` });
   } else if (w?.error) {
     banners.push({ kind: "neg", msg: `⚠ Sem dados de carteira: ${w.error}` });

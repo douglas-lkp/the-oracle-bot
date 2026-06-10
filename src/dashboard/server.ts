@@ -190,6 +190,10 @@ interface WalletSummary {
   lastSuccessAt: number | null;
   stale: boolean;
   error: string | null;
+  // Sessão da Bullpen expirada (precisa de `bullpen login`). Estado crítico: o bot
+  // não lê a carteira NEM opera até reautenticar. Sinaliza o banner vermelho de alerta
+  // máximo no painel — distinto do stale comum (CLI lenta/timeout), que é recuperável só.
+  authExpired: boolean;
 }
 let walletCache: WalletSummary | null = loadSnapshot();
 const WALLET_TTL_MS = 15_000;
@@ -208,6 +212,7 @@ function emptySnapshot(): WalletSummary {
     lastSuccessAt: null,
     stale: false,
     error: null,
+    authExpired: false,
   };
 }
 
@@ -221,6 +226,8 @@ function loadSnapshot(): WalletSummary | null {
       ...obj,
       stale: true,
       error: "snapshot carregado do disco — aguardando primeira atualização",
+      // O snapshot em disco não diz se a sessão expirou; reavaliado no próximo refresh.
+      authExpired: false,
     };
   } catch {
     return null;
@@ -236,8 +243,19 @@ function persistSnapshot(s: WalletSummary): void {
 // Mapeia o erro do refresh da carteira para uma causa curada e segura (sem stderr/tokens),
 // distinguindo a NATUREZA da falha (parse/timeout/falha da CLI) em vez de assumir que a
 // Polymarket está inacessível. O detalhe cru continua só no log.
+// Sessão da Bullpen expirou → precisa de `bullpen login`. A CLI emite "Session expired.
+// Run: bullpen login" no stdout/stderr (não na message do BullpenCliError, que é só o
+// resumo do exit). Olhamos os três campos por robustez. Usamos só para CLASSIFICAR — o
+// conteúdo cru (que poderia conter token) nunca é exposto; o banner usa mensagem fixa.
+function isSessionExpired(err: unknown): boolean {
+  if (!(err instanceof BullpenCliError)) return false;
+  const hay = `${err.message}\n${err.stdout}\n${err.stderr}`.toLowerCase();
+  return hay.includes("session expired") || hay.includes("bullpen login");
+}
+
 function walletErrorCause(err: unknown): string {
   if (err instanceof BullpenCliError) {
+    if (isSessionExpired(err)) return "sessão expirada — faça login novamente (bullpen login)";
     const m = err.message;
     if (m.includes("JSON inválido pelo schema") || m.includes("não-JSON")) {
       return "resposta em formato inesperado";
@@ -290,6 +308,7 @@ function refreshWalletCache(): Promise<void> {
         lastSuccessAt: now,
         stale: false,
         error: null,
+        authExpired: false,
       };
       persistSnapshot(walletCache);
     } catch (err) {
@@ -304,6 +323,7 @@ function refreshWalletCache(): Promise<void> {
         updatedAt: now,
         stale: true,
         error: walletErrorCause(err),
+        authExpired: isSessionExpired(err),
       };
     } finally {
       walletRefreshInFlight = null;

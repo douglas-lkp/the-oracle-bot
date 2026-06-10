@@ -198,6 +198,21 @@
 .ds-banner.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(243,181,58,.3); }
 .ds-banner.neg  { background: var(--neg-bg);  color: var(--neg);  border-color: rgba(239,90,90,.3); }
 .ds-banner.info { background: var(--info-bg); color: var(--info); border-color: rgba(93,176,255,.3); }
+/* crit = alerta máximo (sessão expirada): vermelho sólido, negrito e pulsando para
+   forçar a atenção — o bot está parado até reautenticar. */
+.ds-banner.crit {
+  background: var(--neg); color: #fff;
+  border-color: var(--neg);
+  font-weight: 600; letter-spacing: .01em;
+  animation: ds-crit-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ds-crit-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 90, 90, .55); }
+  50%      { box-shadow: 0 0 0 7px rgba(239, 90, 90, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-banner.crit { animation: none; }
+}
 
 /* ============================================================
    DashboardG (corpo, sem chrome)

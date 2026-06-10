@@ -93,7 +93,10 @@ export function DashboardM2() {
   // ── banners — só erros de canal (TopNav já comunica rodando/parado) ──
   const banners = [];
   const w = stats?.wallet;
-  if (w?.error && w?.stale && w?.lastSuccessAt) {
+  if (w?.authExpired) {
+    // Alerta máximo: sessão da Bullpen expirou — bot parado e carteira sem atualizar.
+    banners.push({ kind: "crit", msg: `🔴 SESSÃO EXPIRADA — faça login novamente: rode  bullpen login  no servidor.` });
+  } else if (w?.error && w?.stale && w?.lastSuccessAt) {
     banners.push({ kind: "warn", msg: `⚠ Carteira desatualizada — exibindo snapshot de ${fmtAge(w.lastSuccessAt)}. Causa: ${w.error}` });
   } else if (w?.error) {
     banners.push({ kind: "neg", msg: `⚠ Sem dados de carteira: ${w.error}` });

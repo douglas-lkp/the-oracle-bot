@@ -50,6 +50,8 @@ export function adaptStats(raw, prev) {
     lastSuccessAt: wallet.lastSuccessAt ?? null,
     stale: !!wallet.stale,
     error: wallet.error ?? null,
+    // Sessão da Bullpen expirada → banner vermelho de alerta máximo (faça `bullpen login`).
+    authExpired: !!wallet.authExpired,
   };
 
   const bot = {
