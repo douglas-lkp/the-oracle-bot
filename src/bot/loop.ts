@@ -16,6 +16,7 @@ import {
   checkAndSizeBuy,
   computeTraderTargets,
   loadWalletSnapshot,
+  refreshWalletSnapshot,
   type TraderTargets,
   type WalletSnapshot,
 } from "./balancer.js";
@@ -198,7 +199,7 @@ async function tick(tickN: number): Promise<void> {
   let positions = await loadPositions();
   const bootstrap = isSeenBootstrapEmpty(seen);
 
-  const topTraders = await fetchTopTraders();
+  const topTraders = await fetchTopTraders(tickN);
   logger.info(
     { tick: tickN, traders: topTraders.length, bootstrap },
     "início do ciclo",
@@ -236,7 +237,18 @@ async function tick(tickN: number): Promise<void> {
   let balancerSnapshot: WalletSnapshot | null = null;
   if (config.balancerEnabled || config.immediateMarketsEnabled) {
     balancerSnapshot = await loadWalletSnapshot();
-    const now = Date.now();
+    let now = Date.now();
+    // Auto-refresh headless: se o snapshot do dashboard está ausente ou stale, o próprio
+    // bot recalcula a banca direto da Bullpen e regrava o arquivo. Sem isto, rodar sem o
+    // dashboard derrubaria silenciosamente (fail-open) os caps que o usuário ligou. Quando
+    // o dashboard está vivo e o snapshot fresco, este ramo nem executa (custo zero).
+    if (!balancerSnapshot || now - balancerSnapshot.updatedAt > config.balancerStaleMs) {
+      const refreshed = await refreshWalletSnapshot();
+      if (refreshed) {
+        balancerSnapshot = refreshed;
+        now = Date.now();
+      }
+    }
     let snapshotUsable = false;
     if (!balancerSnapshot) {
       logger.warn({ tick: tickN }, "snapshot da carteira ausente — fail-open neste ciclo (balanceado/imediato)");

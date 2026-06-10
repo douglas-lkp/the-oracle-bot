@@ -6,7 +6,7 @@ import {
 } from "../bullpen/schemas.js";
 import { config } from "../config.js";
 import { logger } from "../logger.js";
-import { appendTradeRow, readTrades } from "../lib/trades-journal.js";
+import { appendTradeRow, findTraderByCondition, readTrades } from "../lib/trades-journal.js";
 import { dbReadRedeemSkip, dbSaveRedeemSkip } from "../db/sink.js";
 import { ensureMarketEndDates, getCachedMarketDate } from "../lib/market-dates.js";
 import { sleep } from "../lib/time.js";
@@ -249,6 +249,10 @@ export async function runRedeemer(): Promise<void> {
           );
           const pnl = proceeds - costBasis;
           const first: Position | undefined = entry.legs[0];
+          // Atribui o resgate ao trader de origem (dominante por notional de buy nesta
+          // condição) p/ computeStatsByTrader contar o P&L realizado. Best-effort: se o
+          // lookup falhar, cai em null (comportamento histórico) sem travar a saída.
+          const attributedTrader = await findTraderByCondition(cond).catch(() => null);
 
           try {
             await appendTradeRow({
@@ -260,7 +264,7 @@ export async function runRedeemer(): Promise<void> {
               // resgate (dupla contagem). Unificado aqui pra nunca mais colidir.
               id: `redeem-${cond}`,
               ts: new Date().toISOString(),
-              trader: null,
+              trader: attributedTrader,
               market: first?.slug ?? cond,
               title: first?.market ?? null,
               outcome: first?.outcome ?? "-",
@@ -423,12 +427,15 @@ export async function runLossSweep(): Promise<void> {
       );
       continue;
     }
+    // Atribui a perda ao trader de origem (dominante por notional de buy) → o P&L
+    // realizado negativo passa a contar por trader. Best-effort: fallback null.
+    const attributedTrader = await findTraderByCondition(cond).catch(() => null);
     try {
       await appendTradeRow({
         // Mesmo id e shape do backfill (src/db/backfill.ts) → colapsa via PK, nunca duplica.
         id: `loss-${cond}`,
         ts: new Date(endMs).toISOString(), // marco de resolução = vencimento (determinístico)
-        trader: null,
+        trader: attributedTrader,
         market: p.slug || cond,
         title: p.market ?? null,
         outcome: p.outcome,

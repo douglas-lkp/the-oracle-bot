@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Post-mortem forense de P&amp;L — the-oracle-bot (2026-06-07)</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171b21; --panel2:#1e242c; --ink:#e7edf3; --mut:#9aa7b4;
+    --line:#2a323c; --red:#ff5c5c; --redbg:#2a1416; --grn:#3ddc84; --grnbg:#10231a;
+    --amber:#ffb454; --amberbg:#2a2010; --blue:#5cc8ff; --accent:#7c5cff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.6 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:32px 22px 80px}
+  h1{font-size:27px;margin:0 0 4px;letter-spacing:-.2px}
+  h2{font-size:21px;margin:42px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+  h3{font-size:16px;margin:26px 0 8px;color:var(--blue)}
+  .sub{color:var(--mut);font-size:13.5px;margin:0 0 22px}
+  code{background:#0b0e12;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12.5px;color:#cdd6e0}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:18px 20px;margin:14px 0}
+  .verdict{background:linear-gradient(180deg,#221016,#171b21);border:1px solid #5a2730;border-left:4px solid var(--red)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+  .kpi .v{font-size:23px;font-weight:700;letter-spacing:-.4px}
+  .kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+  .neg{color:var(--red)} .pos{color:var(--grn)} .amb{color:var(--amber)}
+  table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13.2px}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:#10151b;color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace}
+  tr:nth-child(even) td{background:#13181e}
+  .tot td{background:#0c1015;font-weight:700;border-top:2px solid var(--line)}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;vertical-align:middle}
+  .t-red{background:var(--redbg);color:var(--red);border:1px solid #5a2730}
+  .t-grn{background:var(--grnbg);color:var(--grn);border:1px solid #214b35}
+  .t-amb{background:var(--amberbg);color:var(--amber);border:1px solid #5a4320}
+  .ev{color:var(--mut);font-size:12.5px}
+  .ev b{color:#c7d2dd;font-weight:600}
+  ul{margin:8px 0 8px 0;padding-left:20px} li{margin:5px 0}
+  .lead{font-size:16px} .big{font-size:18px}
+  .rule{border:0;border-top:1px solid var(--line);margin:30px 0}
+  .pill{font-size:11.5px;color:var(--mut);border:1px solid var(--line);border-radius:20px;padding:2px 10px;margin-right:6px}
+  .callout{border-left:3px solid var(--accent);padding:6px 0 6px 14px;margin:12px 0;color:#d7def0}
+  .small{font-size:12.5px;color:var(--mut)}
+  a{color:var(--blue)}
+  .barwrap{background:#0b0e12;border:1px solid var(--line);border-radius:6px;height:16px;overflow:hidden;display:inline-block;width:160px;vertical-align:middle}
+  .bar{height:100%;background:var(--red)}
+  .flex{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Post-mortem forense de P&amp;L — <span class="mono">the-oracle-bot</span></h1>
+<p class="sub">
+  Copy-trading na Polymarket · análise <b>somente leitura</b> · data do laudo <b>2026-06-07</b> ·
+  fontes: banco de produção <code>the_oracle_bot</code> (SELECT), Bullpen CLI (comandos de leitura),
+  código do repo. Último trade do bot: <b>2026-06-06 20:05</b> (bot parado há ~19h no momento do laudo).
+</p>
+<div class="flex" style="margin:-8px 0 8px">
+  <span class="pill">Janela primária: histórico completo (227 operações, 22/05→06/06)</span>
+  <span class="pill">Janela de detalhe: últimas 48h</span>
+</div>
+<p class="small">
+  <b>Por que ampliei além de 48h:</b> nas 48h há só <b>11 mercados fechados</b> (7 wins / 4 losses) — amostra
+  pequena demais para significância. A causa-raiz é estrutural e se repete em todo o histórico, então a
+  atribuição de P&amp;L usa o <b>histórico completo</b> (61 mercados fechados); as 48h entram como recorte
+  ilustrativo no PASSO 1.
+</p>
+
+<!-- ===================== VEREDITO ===================== -->
+<div class="panel verdict">
+  <h2 style="margin-top:4px;border:0">1 · Veredito</h2>
+  <p class="lead">
+    O bot perdeu <b class="neg">≈ −US$ 37</b> sobre <b>US$ 46,30</b> aportados — uma destruição de
+    <b class="neg">−78% a −82%</b> do capital. O dinheiro <b>não</b> está sendo escondido por viés de
+    sobrevivência (o ledger está íntegro); ele vaza por <b>sizing</b>. O bot copia <b>cada</b> trade da fonte
+    com <b>US$ 1 fixo e sem cap algum</b> (o balancer está desligado em produção), então um mercado onde a
+    fonte dispara muitos trades vira uma posição empilhada — e os <b>perdedores</b> acumulam sistematicamente
+    mais capital (3,11 buys/mercado) que os <b>vencedores</b> (2,13 buys/mercado). O teste decisivo: se cada
+    mercado tivesse recebido <b>US$ 1 fixo</b> (sem empilhar), o realizado seria <b class="amb">−US$ 0,43
+    (breakeven)</b>; o realizado real é <b class="neg">−US$ 31,81</b>. <b>A acumulação sozinha responde por
+    ≈ −US$ 31,4 (≈99% do prejuízo realizado).</b> Por baixo disso, o paradoxo "copiamos vencedores e perdemos"
+    se resolve assim: <b>as fontes não são vencedoras pra frente</b> — são selecionadas por P&amp;L de 7 dias
+    (survivorship), e os próprios sinais da Bullpen classificam <b>7 de 7</b> dos traders-chave como
+    <span class="mono">degen</span> de <b>Sharpe negativo</b> e <span class="mono">copyability ≈ 0 / "bot"</span>.
+    Não há edge a copiar; o sizing converte um cara-ou-coroa em perda grande.
+  </p>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="v neg">−$38,16</div><div class="l">P&amp;L canônico (Patrimônio − Aporte)</div></div>
+  <div class="kpi"><div class="v neg">−$36,10</div><div class="l">Realizado + não-realizado</div></div>
+  <div class="kpi"><div class="v">$46,30</div><div class="l">Aporte líquido (depósitos)</div></div>
+  <div class="kpi"><div class="v neg">−$31,81</div><div class="l">Realizado (ledger, completo)</div></div>
+  <div class="kpi"><div class="v neg">−$4,29</div><div class="l">Não-realizado (8 posições vivas)</div></div>
+  <div class="kpi"><div class="v amb">~$2,06</div><div class="l">Fricção (gas/fees não capturados)</div></div>
+</div>
+
+<!-- ===================== ATRIBUIÇÃO ===================== -->
+<h2>2 · Atribuição de P&amp;L — onde cada dólar vazou</h2>
+<p>
+  Fórmula canônica do projeto: <code>P&amp;L = Patrimônio − Aporte líquido</code>, com
+  <code>Patrimônio = caixa + valor_a_mercado(abertas)</code> e abertas avaliadas a <b>current_value</b>
+  (preço Bullpen ao vivo), nunca a <code>invested_usd</code>. Os dois métodos de cálculo divergem em
+  <b>$2,06</b> — dentro da tolerância de $5 da REGRA 4 — e a divergência <b>É</b> a fricção (gas on-chain dos
+  resgates + fees de compra) que não entra como linha de saída no ledger.
+</p>
+
+<table>
+  <thead><tr>
+    <th>Causa</th><th class="num">Impacto US$</th><th>Peso</th><th>Como foi derivado</th>
+  </tr></thead>
+  <tbody>
+    <tr>
+      <td><b>Acumulação / sizing</b> — empilhar N×$1 por mercado, sem cap</td>
+      <td class="num neg">−31,38</td>
+      <td><div class="flex"><span class="barwrap"><span class="bar" style="width:100%"></span></span></div></td>
+      <td class="ev">Contrafactual "$1 fixo por mercado": realizado canônico <b>−$31,81</b> − flat <b>−$0,43</b> = <b>−$31,38</b> (auditoria adversarial: faixa −$31,0 a −$31,4 conforme o denominador do flat)</td>
+    </tr>
+    <tr>
+      <td><b>Seleção de mercado/trader</b> (na amostra realizada, base flat)</td>
+      <td class="num amb">−0,43</td>
+      <td><div class="flex"><span class="barwrap"><span class="bar" style="width:2%;background:var(--amber)"></span></span></div></td>
+      <td class="ev">P&amp;L do contrafactual flat-$1. ≈ neutro <b>nesta amostra</b>, mas −EV estrutural (ver Top&nbsp;#2)</td>
+    </tr>
+    <tr>
+      <td><b>Não-realizado</b> — 8 longshots de futuro ainda abertos</td>
+      <td class="num neg">−4,29</td>
+      <td><div class="flex"><span class="barwrap"><span class="bar" style="width:14%"></span></span></div></td>
+      <td class="ev">Bullpen MtM: valor $7,71 vs custo $12,00. Outros <b>$7,71</b> latentes (provável expiração a zero)</td>
+    </tr>
+    <tr>
+      <td><b>Fricção</b> — gas on-chain de redeem + fees de compra</td>
+      <td class="num neg">−2,06</td>
+      <td><div class="flex"><span class="barwrap"><span class="bar" style="width:7%"></span></span></div></td>
+      <td class="ev">Gap canônico (−38,16) vs realizado+não-realizado (−36,10). Origem: ledger usa notional nominal (real. −31,81) vs Bullpen usa custo-real (real. −30,35) → ~$1,46</td>
+    </tr>
+    <tr class="tot">
+      <td>Total atribuído</td><td class="num neg">−38,16</td><td></td>
+      <td class="ev">= canônico <b>−38,16</b> — fecha exato (realizado −31,81 = acumulação −31,38 + seleção −0,43)</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="panel" style="border-left:4px solid var(--grn)">
+  <h3 style="margin-top:2px;color:var(--grn)">Verificação independente (auditoria adversarial)</h3>
+  <p class="small">
+    Um segundo agente re-derivou cada número das fontes primárias, de forma cega. Veredito:
+  </p>
+  <table>
+    <thead><tr><th>Afirmação</th><th>Veredito</th><th class="ev">Número reproduzido</th></tr></thead>
+    <tbody>
+      <tr><td>Realizado −31,81 e completo (sem survivorship latente)</td><td><span class="tag t-grn">CONFIRMA</span></td><td class="ev">−31,814 ao centavo; 27/27 cemitérios já fechados no ledger</td></tr>
+      <tr><td>P&amp;L total −36 a −38 sobre $46,30</td><td><span class="tag t-grn">CONFIRMA</span></td><td class="ev">canônico −38,16; real+ñreal −36,10; aporte 46,295 (5 dep., 0 saques); gap −2,06</td></tr>
+      <tr><td>Concentração nos 3 piores ≈ −36,6</td><td><span class="tag t-grn">CONFIRMA+</span></td><td class="ev">−36,57 = 114,9% do realizado; demais 21 traders ≈ +$4–5</td></tr>
+      <tr><td>Efeito da acumulação ≈ −30,9</td><td><span class="tag t-amb">PARCIAL</span></td><td class="ev">faixa −31,0 a −31,4 (conforme denominador do flat); direção/ordem robustas. Relatório ajustado para <b>−31,38</b></td></tr>
+    </tbody>
+  </table>
+  <p class="small">
+    Divergências expostas pela auditoria (não maquiadas): (a) o ledger usa <b>notional nominal</b> ($1/linha)
+    enquanto a Bullpen usa <b>custo-real</b> (fill×qty) → realized −31,81 vs −30,35, ~$1,46, que é o grosso do
+    gap de fricção; (b) <b>1 redeem órfão</b> (+$0,936) sem buy correspondente no ledger desloca levemente a
+    base de atribuição por trader.
+  </p>
+</div>
+
+<div class="callout">
+  <b>Leitura honesta da entanglement seleção×sizing.</b> O contrafactual isola o efeito <b>mecânico</b> do
+  sizing mantendo a seleção fixa — por isso a seleção aparece "neutra" (−$0,43) na amostra. Mas a seleção
+  é −EV (Sharpe negativo em todas as fontes): o flat-$1 dar breakeven foi <b>variância de 61 mercados</b>,
+  não edge. As duas causas se multiplicam: <b>seleção sem edge</b> (dispersão simétrica) + <b>sizing que
+  empilha mais nos losers</b> (assimetria) = sangria sistemática. O sizing é o que é grande e provável <b>agora</b>;
+  a seleção é a bomba-relógio que garante que não há nada de bom pra amplificar.
+</div>
+
+<h3>A assimetria que mata, em números</h3>
+<table>
+  <thead><tr><th>Métrica</th><th class="num">Vencedores</th><th class="num">Perdedores</th></tr></thead>
+  <tbody>
+    <tr><td>Mercados fechados</td><td class="num">32</td><td class="num">28</td></tr>
+    <tr><td>Custo total (buys)</td><td class="num">$68,00</td><td class="num">$87,00</td></tr>
+    <tr><td>P&amp;L realizado</td><td class="num pos">+$55,69</td><td class="num neg">−$87,00</td></tr>
+    <tr><td>buys por mercado</td><td class="num">2,13</td><td class="num neg">3,11</td></tr>
+    <tr><td>Resultado médio por mercado</td><td class="num pos">+$1,74</td><td class="num neg">−$3,11</td></tr>
+  </tbody>
+</table>
+<p class="small">
+  Win-rate por contagem é <b>54%</b> (33/61) — quase cara-ou-coroa. Mas o <b>perdedor médio (−$3,11) é 1,8×
+  maior que o vencedor médio (+$1,74)</b>, porque o bot empilhou mais buys nos perdedores. Em apostas binárias
+  a 0,45–0,55 (favoritos/coin-flips), cara-ou-coroa + perdedor maior = expectância negativa garantida.
+  <br><span class="ev">Nota: valores por mercado via casamento buy↔saída (32 wins + 28 losses = 60 mercados;
+  +1 redeem órfão de +$0,936 sem buy no ledger). Realizado canônico do ledger = <b>−$31,81</b>
+  (33 redeems +$54,39 / 28 losses −$86,21).</span>
+</p>
+
+<!-- ===================== TOP 3 ===================== -->
+<h2>3 · Top 3 problemas, em ordem de impacto</h2>
+
+<div class="panel">
+  <h3 style="margin-top:2px">#1 — Acumulação sem cap: o balancer está desligado <span class="tag t-red">−$31,4</span></h3>
+  <p>
+    Em produção o <code>.env</code> tem apenas <code>COPY_AMOUNT_USD=1</code>; <b>nenhuma</b> flag de balancer.
+    Default é <b>OFF</b>. Com o balancer off, <b>todo o bloco de caps nunca executa</b> — não há limite por
+    mercado, por trader, nem global. Cada trade da fonte vira um BUY independente de $1 que só empilha.
+  </p>
+  <p class="ev">
+    <b>Evidência (código):</b>
+    <a href="../src/config.ts#L76">config.ts:76</a> <code>balancerEnabled: bool("BALANCER_ENABLED", false)</code> ·
+    <a href="../src/bot/loop.ts#L525">loop.ts:525</a> os caps estão atrás de <code>if (balancerActiveThisTick …)</code> ·
+    <a href="../src/bot/balancer.ts#L171">balancer.ts:171</a> o cap por mercado seria
+    <code>headroomMarket = max(0, 5%·banca − exposição)</code> — com banca ~$46, daria <b>~$2,30/mercado</b> ·
+    <a href="../src/bot/copier.ts#L172">copier.ts:172</a> <code>effectiveBuyUsd = … ?? config.copyAmountUsd</code>
+    (o tamanho da fonte <code>trade.shares</code> <b>nunca</b> dimensiona a compra — só $1 fixo).
+  </p>
+  <p class="ev">
+    <b>Evidência (dinheiro):</b> 166 buys = <b>166 source_trade_id distintos</b> → acumulação 100% dirigida pela
+    frequência da fonte. Caso <code>mlb-bal-tor-2026-06-06-total-8pt5</code>: a fonte fez <b>200 trades</b>
+    ($67.340 @ 0,490); copiamos <b>8×$1 = $8</b>; resolveu Under = perda → <b>−$8,00</b>. Se o cap de 5% estivesse
+    ligado, esse mercado teria parado em ~$2,30.
+  </p>
+</div>
+
+<div class="panel">
+  <h3 style="margin-top:2px">#2 — Seleção por P&amp;L-7d: copiamos degens −EV (survivorship)
+    <span class="tag t-amb">−EV estrutural</span></h3>
+  <p>
+    O universo copiado é "os 10 que mais lucraram nos últimos 7 dias", re-selecionado <b>a cada tick</b>. É
+    survivorship clássico: quem ganhou na sorte da semana entra; quando a sorte vira, sai — mas as entradas
+    dele já foram copiadas. A Bullpen <b>expõe</b> sinais de qualidade (<code>copyability_score</code>,
+    <code>copyability_tier</code>, <code>is_bot</code>, <code>is_farmer</code>) e o código <b>ignora todos</b>,
+    ordenando só por <code>pnl</code>.
+  </p>
+  <p class="ev">
+    <b>Evidência (código):</b>
+    <a href="../src/bot/leaderboard.ts#L30">leaderboard.ts:30-35</a>
+    <code>data leaderboard --time-period 7d --sort pnl</code> + <code>.slice(0, topNTraders)</code> ·
+    <a href="../src/config.ts#L34">config.ts:34-35</a> <code>topNTraders=10</code>, <code>leaderboardPeriod="7d"</code> ·
+    sinais de qualidade definidos em <code>schemas.ts:11-16</code> e nunca usados como filtro.
+  </p>
+  <p class="ev"><b>Evidência (Bullpen <span class="mono">wallet-stats</span> das fontes-chave):</b></p>
+  <table>
+    <thead><tr><th>Trader (fonte)</th><th>copyability</th><th class="num">Sharpe</th><th class="num">profit&nbsp;factor</th><th>risk</th><th class="num">P&amp;L p/ nós</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">0x9495…c97587011b19a27</td><td>0 / <b>bot</b></td><td class="num neg">−1,46</td><td class="num">0,70</td><td>degen</td><td class="num neg">−15,57</td></tr>
+      <tr><td class="mono">0x2d7b…12e8ce2ce</td><td>0 / <b>bot</b></td><td class="num neg">−1,41</td><td class="num">0,10</td><td>degen</td><td class="num neg">−12,00</td></tr>
+      <tr><td class="mono">0x1136…2f710c2e</td><td>2,6 / not_rec.</td><td class="num neg">−2,24</td><td class="num">0,15</td><td>degen</td><td class="num neg">−9,00</td></tr>
+      <tr><td class="mono">0x1117…d3dbc3532</td><td>0 / <b>bot</b></td><td class="num neg">−1,19</td><td class="num">0,03</td><td>degen</td><td class="num neg">−7,00</td></tr>
+      <tr><td class="mono">0xbddf…1510c684 <span class="small">(22% dos buys)</span></td><td>4,0 / not_rec.</td><td class="num neg">−1,26</td><td class="num">0,03</td><td>degen</td><td class="num">+0,07</td></tr>
+      <tr><td class="mono">0x7ea5…3c1bde7b <span class="small">(melhor p/ nós)</span></td><td>0 / <b>bot</b></td><td class="num neg">−1,28</td><td class="num">1,12</td><td>degen</td><td class="num pos">+5,84</td></tr>
+      <tr><td class="mono">0x84cf…eccd2f63</td><td>0 / <b>bot</b></td><td class="num neg">−2,35</td><td class="num">0,25</td><td>degen</td><td class="num pos">+4,85</td></tr>
+    </tbody>
+  </table>
+  <p class="small">
+    <b>7 de 7</b> têm Sharpe negativo e copyability 0/"bot" ou "not_recommended". Mesmo as fontes em que
+    <i>ganhamos</i> (+5,84 / +4,85) são degens de Sharpe negativo — foi variância, não skill. O prejuízo
+    concentra em poucos: <b>0x9495 + 0x2d7b + 0x1136 = −$36,57</b> = <b>114,9% do realizado total</b> — esses
+    três sozinhos perderam mais que a perda líquida inteira; os outros 21 traders, somados, foram levemente
+    <b class="pos">positivos</b> (+$4–5). A tese de concentração sai <i>reforçada</i> da auditoria.
+  </p>
+</div>
+
+<div class="panel">
+  <h3 style="margin-top:2px">#3 — Bug de captura de fill desliga as saídas e cega o slippage
+    <span class="tag t-red">estrutural</span></h3>
+  <p>
+    <b>128 de 166 buys (77%)</b> têm <code>shares_filled=0</code> e <code>fill_price_avg=0</code>: o fill na
+    Polymarket é assíncrono e o <code>bullpen buy</code> retorna antes do fill aparecer; o fallback de
+    verificação roda cedo demais e o fill-reconciler só vira o status, sem recuperar shares/preço. Consequência
+    em cadeia: o bot <b>tem</b> lógica de venda (espelha a saída da fonte), mas como o <code>botShares</code>
+    rastreado é ~0, <b>toda venda copiada aborta</b> ("VENDA ignorada") → <b>0 sells em 227 operações</b>. O
+    capital fica preso até resolver (redeem ou loss). E o custo real de execução (com slippage) nunca é gravado.
+  </p>
+  <p class="ev">
+    <b>Evidência:</b>
+    <a href="../src/bot/copier.ts#L196">copier.ts:196-249</a> captura de fill → grava 0/0 ·
+    <a href="../src/bot/fill-reconciler.ts#L139">fill-reconciler.ts:139</a> só troca status, "NÃO infere sharesFilled" ·
+    <a href="../src/bot/copier.ts#L308">copier.ts:308-319</a> <code>handleSell</code> aborta se <code>botSharesToSell ≤ 0</code> ·
+    no banco: <code>SUM(side='buy' AND shares_filled=0)=128</code>; <code>SUM(side='sell')=0</code>.
+  </p>
+  <p class="small">
+    <b>Impacto em $ nesta janela: baixo</b> — as fontes também seguraram até a resolução (a 0xbddf fez 200 buys
+    e <b>zero sells</b> em bal-tor), então "não seguir a saída" não vazou dinheiro <i>agora</i>. É risco
+    estrutural latente, não um vazamento provado neste período (ver PASSO 4).
+  </p>
+</div>
+
+<hr class="rule"/>
+
+<!-- ===================== PASSO 1 ===================== -->
+<h2>PASSO 1 · Reconstrução factual</h2>
+<p>
+  Ledger = tabela <code>operations</code> (<a href="../src/db/operations-repo.ts#L202">operations-repo.ts:202</a>,
+  fonte de verdade do P&amp;L). Histórico: <b>227 operações</b> (22/05→06/06): <b>166 buys</b> ($166),
+  <b>33 redeems</b> (+$54,39), <b>28 losses</b> (−$86,21), <b>0 sells</b>. Realizado = <b>−$31,81</b>
+  (snapshot vivo <code>pnl_snapshots</code> bate: −31,814).
+</p>
+
+<h3>Recorte de detalhe — mercados fechados nas últimas 48h</h3>
+<table>
+  <thead><tr><th>Mercado</th><th class="num">buys ($)</th><th>desfecho</th><th class="num">P&amp;L</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">mlb-bal-tor…total-8pt5 · Under</td><td class="num">8</td><td><span class="tag t-red">loss</span></td><td class="num neg">−8,00</td></tr>
+    <tr><td class="mono">mlb-sea-det…spread-away-1pt5 · Tigers</td><td class="num">5</td><td><span class="tag t-red">loss</span></td><td class="num neg">−5,00</td></tr>
+    <tr><td class="mono">mlb-kc-min…spread-home-1pt5 · Twins</td><td class="num">2</td><td><span class="tag t-red">loss</span></td><td class="num neg">−2,00</td></tr>
+    <tr><td class="mono">mlb-cws-phi…total-8pt5 · Under</td><td class="num">1</td><td><span class="tag t-red">loss</span></td><td class="num neg">−1,00</td></tr>
+    <tr><td class="mono">dota2-aur1-lgd…game1 · Aurora</td><td class="num">6</td><td><span class="tag t-grn">redeem</span></td><td class="num pos">+2,94</td></tr>
+    <tr><td class="mono">lol-jdg-blg…handicap · Bilibili</td><td class="num">3</td><td><span class="tag t-grn">redeem</span></td><td class="num pos">+1,92</td></tr>
+    <tr><td class="mono">nba-nyk-sas…home-5pt5 · Knicks</td><td class="num">1</td><td><span class="tag t-grn">redeem</span></td><td class="num pos">+1,22</td></tr>
+    <tr><td class="mono">nba-nyk-sas…home-6pt5 · Knicks</td><td class="num">1</td><td><span class="tag t-grn">redeem</span></td><td class="num pos">+1,04</td></tr>
+    <tr><td class="mono">cs2-ast10-gl1 · Astralis</td><td class="num">1</td><td><span class="tag t-grn">redeem</span></td><td class="num pos">+0,82</td></tr>
+    <tr><td class="mono">mlb-sf-chc…home-1pt5 · Giants</td><td class="num">1</td><td><span class="tag t-grn">redeem</span></td><td class="num pos">+0,82</td></tr>
+    <tr><td class="mono">will-flavio-cobolli-win… · Yes</td><td class="num">2</td><td><span class="tag t-amb">aberta</span></td><td class="num">—</td></tr>
+    <tr class="tot"><td>Fechados na janela</td><td class="num">29</td><td>4 loss / 7 win</td><td class="num neg">−$6,24</td></tr>
+  </tbody>
+</table>
+<p class="small">
+  O padrão é nítido já nas 48h: os 4 losers somam <b>−$16,00</b> e os 7 winners <b>+$9,76</b>; os losers
+  receberam <b>4,0 buys/mercado</b> em média (8+5+2+1) contra <b>1,9</b> nos winners. Mesma assimetria do
+  histórico, em miniatura.
+</p>
+
+<h3>Decomposição canônica (estado vivo, Bullpen MtM)</h3>
+<table>
+  <thead><tr><th>Componente</th><th class="num">US$</th><th>Fonte</th></tr></thead>
+  <tbody>
+    <tr><td>Caixa (pUSD/USDC)</td><td class="num">0,42</td><td class="ev"><code>bullpen polymarket positions</code> → <code>summary.cash_balance</code></td></tr>
+    <tr><td>Valor a mercado das 8 posições vivas</td><td class="num">7,71</td><td class="ev">Σ shares×current_price (val&gt;0)</td></tr>
+    <tr><td><b>Patrimônio</b></td><td class="num"><b>8,13</b></td><td class="ev">= total_value Bullpen</td></tr>
+    <tr><td>(−) Aporte líquido</td><td class="num">46,30</td><td class="ev"><code>SUM(deposits.amount_usd)</code> (5 depósitos USDC.e on-chain)</td></tr>
+    <tr class="tot"><td>P&amp;L canônico</td><td class="num neg">−38,16</td><td class="ev">= −82,4% do aporte</td></tr>
+  </tbody>
+</table>
+<p class="small">
+  As 8 "vivas" são quase todas <b>longshots de futuro</b> (Copa do Mundo 2026 winner YES a $0,002–0,004, valendo
+  centavos) — dinheiro praticamente morto. Custo $12,00 → valor $7,71 → não-realizado <b>−$4,29</b>.
+</p>
+
+<!-- ===================== PASSO 2 ===================== -->
+<h2>PASSO 2 · Comparação com as fontes (o cerne do copy-trading)</h2>
+<p>
+  Estudo de caso <code>mlb-bal-tor-2026-06-06-total-8pt5 · Under</code> (nossa maior perda de 48h, −$8):
+</p>
+<table>
+  <thead><tr><th></th><th>Fonte 0xbddf</th><th>Nós (cópia)</th></tr></thead>
+  <tbody>
+    <tr><td>Nº de trades</td><td class="num">200</td><td class="num">8 (deduplicados de 200)</td></tr>
+    <tr><td>Volume</td><td class="num">$67.340</td><td class="num">$8</td></tr>
+    <tr><td>Preço</td><td class="num">0,490 (cravado em 100%)</td><td class="num">~0,49 (não capturado)</td></tr>
+    <tr><td>Lado</td><td>Under (200/200)</td><td>Under</td></tr>
+    <tr><td>Vendeu antes de resolver?</td><td class="neg">Não (0 sells)</td><td class="neg">Não (não consegue)</td></tr>
+    <tr><td>Lag da 1ª cópia</td><td>—</td><td class="pos">~6 segundos</td></tr>
+    <tr><td>Resultado</td><td class="neg">perdeu (resolveu Over)</td><td class="neg">−$8,00</td></tr>
+  </tbody>
+</table>
+<div class="callout">
+  <b>O slippage de execução NÃO é o vazamento</b> (lag de 6s, preço cravado em 0,49, ordens de $1 são
+  pequenas). O problema é mais fundo: a fonte despejou <b>$67k direcionais a um preço fixo</b> — comportamento
+  de whale/market-maker/farm de volume, possivelmente hedgeado fora do nosso campo de visão. O bot vê cada um
+  dos 200 fills como "sinal de top trader" e converte fluxo <b>não-direcional / sem contexto de posição</b>
+  em <b>aposta direcional nua</b> no lado Under, $1 por fill. Copiamos a <b>ordem</b>, não a <b>posição</b> —
+  e essa fonte específica também era −EV (perdeu o próprio dinheiro aqui).
+</div>
+<p class="small">
+  Sobre "a carteira vencedora é vencedora de verdade?": <b>não</b>. O ranking é por P&amp;L de 7 dias
+  (<a href="../src/bot/leaderboard.ts#L30">leaderboard.ts:30</a>); ele surfa quem teve a semana de variância
+  mais sortuda. As métricas <i>forward-looking</i> da própria Bullpen (Sharpe, profit factor, copyability)
+  são negativas em todas as fontes — ver tabela do Top&nbsp;#2.
+</p>
+
+<!-- ===================== PASSO 3 ===================== -->
+<h2>PASSO 3 · Ataque às hipóteses-raiz</h2>
+<table>
+  <thead><tr><th>Hipótese</th><th>Veredito</th><th>Evidência / número</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><b>(a) LÓGICA</b> — mecânica de espelhar entradas/saídas está correta?</td>
+      <td><span class="tag t-amb">parcial</span></td>
+      <td class="ev">Entradas espelham bem (lag ~6s, dedup por trade ok). <b>Saídas quebradas</b>: handleSell existe
+        (<a href="../src/bot/copier.ts#L297">copier.ts:297</a>) mas é inerte pelo bug de fill (botShares≈0) → 0 sells.
+        Loss-sweep depende do <b>bot ligado</b> + endDate + current_price==0 (<a href="../src/bot/redeemer.ts#L352">redeemer.ts:352-408</a>).</td>
+    </tr>
+    <tr>
+      <td><b>(b) CÓPIA</b> — copiamos os traders certos, na hora certa?</td>
+      <td><span class="tag t-red">FALHA</span></td>
+      <td class="ev">Timing certo (6s); <b>traders errados</b>. Seleção por P&amp;L-7d = survivorship; 7/7 fontes
+        com Sharpe negativo / copyability "bot". Lag/slippage <b>não</b> come o edge — não há edge.</td>
+    </tr>
+    <tr>
+      <td><b>(c) SIZING</b> — valor fixo faz sentido vs. convicção da fonte?</td>
+      <td><span class="tag t-red">FALHA — causa #1</span></td>
+      <td class="ev">$1 fixo ignora 100% o tamanho da fonte (<a href="../src/bot/copier.ts#L172">copier.ts:172</a>);
+        custo por mercado = <b>nº de trades copiados</b>, não risco da fonte. Sem cap (balancer off). <b>−$30,89</b>.</td>
+    </tr>
+    <tr>
+      <td><b>(d) FRICÇÃO</b> — fees/spread/perdas a zero subestimados no painel?</td>
+      <td><span class="tag t-grn">painel OK</span></td>
+      <td class="ev">O painel <b>não</b> subestima: usa ledger + Bullpen MtM ao vivo
+        (<a href="../src/dashboard/server.ts#L432">server.ts:432</a>), não a tabela <code>positions</code>.
+        Fricção real (gas/fees) existe mas é pequena (~$2).</td>
+    </tr>
+    <tr>
+      <td><b>(e) HIPÓTESE PRÓPRIA</b> — integridade contábil / viés de sobrevivência ressurgindo?</td>
+      <td><span class="tag t-grn">NEGADA</span></td>
+      <td class="ev">Cruzei os <b>27</b> mercados no "cemitério" Bullpen (current_price=0, custo $86) contra o ledger:
+        <b>27/27 já têm linha loss/redeem</b>. <b>Zero survivorship latente agora</b>. O realizado −31,81 está completo.</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ===================== PASSO 4 ===================== -->
+<h2>4 · O que NÃO consegui provar (e por quê)</h2>
+<ul>
+  <li><b>Custo de "não seguir as saídas".</b> Em tese, segurar até resolver em vez de seguir a venda da fonte
+    custa dinheiro. <b>Não consegui quantificar</b> porque, nesta janela, <b>as próprias fontes não venderam</b>
+    (seguraram até a resolução — a 0xbddf fez 200 buys / 0 sells). Sem uma venda na fonte, não há contrafactual.
+    Fica como <b>risco estrutural latente</b>, não vazamento provado.</li>
+  <li><b>Slippage de execução real.</b> 77% dos buys têm <code>fill_price_avg=0</code> (bug de captura), então
+    não dá pra medir o preço que pagamos vs o da fonte a partir do <b>nosso</b> ledger. O caso bal-tor sugere
+    slippage baixo (preço cravado), mas <b>não é generalizável</b> — em mercados ilíquidos/longshots o quadro
+    pode ser pior e está invisível.</li>
+  <li><b>P&amp;L por trader pelo sistema.</b> O bot <b>não</b> consegue medir isso: redeem/loss são gravados com
+    <code>trader=null</code> (<a href="../src/bot/redeemer.ts#L263">redeemer.ts:263</a>,
+    <a href="../src/bot/redeemer.ts#L433">:433</a>), e <code>computeStatsByTrader</code> filtra
+    <code>trader IS NOT NULL</code>. Reconstruí a atribuição <b>manualmente</b> via o lado-buy de cada condição;
+    é uma aproximação minha, não um número que o painel produz.</li>
+  <li><b>Hedge/posição líquida das fontes.</b> A Bullpen mostra o <i>fluxo</i> de trades, não a posição líquida
+    nem hedges fora do mercado. Não dá pra afirmar se a 0xbddf estava de fato direcional ou neutra — só que
+    <b>nós</b> ficamos direcionais nus.</li>
+  <li><b>Significância das 48h.</b> 11 mercados fechados em 48h é pouco; por isso a atribuição usa o histórico
+    de 61 mercados. Mesmo assim, n=61 ainda é amostra modesta para win-rate.</li>
+</ul>
+
+<!-- ===================== RECOMENDAÇÕES ===================== -->
+<h2>5 · Recomendações priorizadas <span class="small">(apenas descritas — nada implementado)</span></h2>
+<ol>
+  <li><b>Trava de exposição por mercado/trader (matar a acumulação).</b> É o maior dólar (−$30,9). Duas opções:
+    ligar o balancer existente (cap por mercado ~5% da banca já implementado em
+    <a href="../src/bot/balancer.ts#L171">balancer.ts:171</a>) <b>ou</b> introduzir um teto duro de $1 por
+    <i>mercado</i> (não por trade). O contrafactual diz que isso sozinho levaria de −$31 a ~breakeven.</li>
+  <li><b>Filtrar o universo por qualidade, não por P&amp;L-7d.</b> A Bullpen já entrega
+    <code>copyability_score/tier</code>, <code>is_bot</code>, <code>is_farmer</code>, Sharpe e profit factor
+    (<code>wallet-stats</code> / <code>schemas.ts:11-16</code>). Excluir <code>tier="bot"</code>, Sharpe&lt;0 e
+    profit_factor&lt;1 esvaziaria o universo atual inteiro — sinal de que a seleção precisa ser repensada antes
+    de voltar a operar.</li>
+  <li><b>Consertar a captura de fill</b> (<a href="../src/bot/copier.ts#L196">copier.ts:196</a> +
+    <a href="../src/bot/fill-reconciler.ts#L139">fill-reconciler.ts:139</a>): poll do fill até confirmar
+    shares/preço reais. Destrava as <b>saídas</b> (handleSell deixa de abortar) e torna o slippage <b>mensurável</b>.</li>
+  <li><b>Atribuir P&amp;L por trader</b>: carimbar <code>trader</code> nas linhas de redeem/loss (via
+    <code>condition_id</code> → trader do buy original) para que <code>computeStatsByTrader</code> finalmente
+    funcione e permita podar traders ruins automaticamente.</li>
+  <li><b>Reavaliar o foco em mercados ≤48h</b> (<code>maxMarketDurationDays=2</code>,
+    <a href="../src/config.ts#L60">config.ts</a>): isso empurra o bot para esportes same-day, o território de
+    churn dos degens/MM. É onde a seleção e o sizing mais falham.</li>
+  <li><b>Decisão de capital:</b> com −82% do aporte queimado e edge negativo comprovado, a recomendação número
+    zero é <b>não re-subir o bot</b> antes de #1 e #2 — cada tick gasta dinheiro real e a estratégia atual tem
+    expectância negativa demonstrada.</li>
+</ol>
+
+<hr class="rule"/>
+<p class="small">
+  <b>Método.</b> Todos os números de dinheiro vêm de SELECT no banco de produção <code>the_oracle_bot</code> e
+  de comandos de leitura da Bullpen CLI (<code>polymarket positions</code>, <code>activity</code>,
+  <code>wallet-stats</code>), executados em modo somente-leitura no dia 2026-06-07. Nenhum trade, migration ou
+  escrita foi disparado. Afirmações sobre código citam <code>arquivo:linha</code>. Onde dois números divergem
+  (canônico −38,16 vs realizado+não-realizado −36,10), a divergência foi exposta, não maquiada.
+</p>
+
+</div>
+</body>
+</html>

@@ -14,6 +14,11 @@ export const leaderboardEntrySchema = z.object({
   is_farmer: z.boolean().optional(),
   is_whale: z.boolean().optional(),
   trading_style: z.string().optional(),
+  // Sinais de qualidade adicionais que a Bullpen já devolve no payload do leaderboard
+  // (confirmado ao vivo): usados pelo filtro de seleção (src/bot/leaderboard.ts) SEM
+  // chamada extra. profit_factor < 1 e risk_tier="degen" marcam fontes -EV.
+  profit_factor: z.number().optional(),
+  risk_tier: z.string().optional(),
 });
 
 export const leaderboardResponseSchema = z.object({
@@ -130,6 +135,13 @@ export const buyResponseSchema = z.unknown();
 export const sellResponseSchema = z.unknown();
 export const redeemResponseSchema = z.unknown();
 export const wrapResponseSchema = z.unknown();
+
+// `polymarket wallet-stats <addr> --output json` — shape varia entre versões/seções
+// (returns/risk/activity/reputation, chaves snake_case). Mantemos cru (z.unknown) e
+// extraímos defensivamente o que o filtro de seleção usa (Sharpe) por busca de chave —
+// o leaderboard já entrega copyability/profit_factor/risk_tier, então o wallet-stats só
+// é chamado quando o operador liga o gate de Sharpe (SELECTION_USE_WALLET_STATS).
+export const walletStatsResponseSchema = z.unknown();
 
 // `polymarket preflight` — só os campos que o auto-wrap usa. passthrough() tolera o
 // resto do payload (que é grande e varia entre versões).

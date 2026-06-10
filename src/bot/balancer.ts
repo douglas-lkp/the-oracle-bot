@@ -1,6 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
+import { logger } from "../logger.js";
+import { runBullpen, BullpenCliError } from "../bullpen/exec.js";
+import { positionsResponseSchema } from "../bullpen/schemas.js";
 import type { PositionsMap } from "./state.js";
 import type { TraderPositionSnapshot } from "./trades.js";
 
@@ -32,6 +35,41 @@ export async function loadWalletSnapshot(): Promise<WalletSnapshot | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Recalcula a banca DIRETO da Bullpen (`polymarket positions` → summary.total_value)
+ * e regrava o wallet-snapshot.json. O dashboard normalmente mantém esse arquivo fresco;
+ * quando o bot roda HEADLESS (sem o dashboard), o arquivo envelhece e os caps do balancer
+ * que o usuário ligou cairiam em fail-open silencioso — esta função fecha esse buraco.
+ * Escreve apenas {totalValue, updatedAt} (o único shape que loadWalletSnapshot lê).
+ * Retorna o snapshot fresco, ou null se a leitura da Bullpen falhar (caller mantém o
+ * fail-open conservador deste tick).
+ */
+export async function refreshWalletSnapshot(): Promise<WalletSnapshot | null> {
+  let totalValue: number;
+  try {
+    const res = await runBullpen(["polymarket", "positions"], {
+      schema: positionsResponseSchema,
+      mutating: false,
+      timeoutMs: 30_000,
+    });
+    const tv = res.summary?.total_value;
+    if (typeof tv !== "number" || !Number.isFinite(tv)) return null;
+    totalValue = tv;
+  } catch (err) {
+    const detail = err instanceof BullpenCliError ? err.stderr || err.message : String(err);
+    logger.warn({ err: detail }, "balancer: falha ao auto-refrescar snapshot da carteira");
+    return null;
+  }
+  const snapshot: WalletSnapshot = { totalValue, updatedAt: Date.now() };
+  try {
+    await fs.writeFile(WALLET_SNAPSHOT_FILE, JSON.stringify(snapshot), "utf8");
+  } catch (err) {
+    // Não persistiu, mas o valor fresco ainda serve para ESTE tick — devolve mesmo assim.
+    logger.warn({ err: String(err) }, "balancer: falha ao gravar wallet-snapshot.json (seguindo)");
+  }
+  return snapshot;
 }
 
 export interface Exposures {

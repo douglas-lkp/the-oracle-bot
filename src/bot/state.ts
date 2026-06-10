@@ -124,3 +124,25 @@ export function computeBotSharesToSell(
   const fraction = Math.min(1, sharesSoldByTrader / priorTraderShares);
   return Math.floor(botShares * fraction);
 }
+
+/**
+ * PURO: hidrata botShares/avgEntryPrice de um key cuja memória perdeu as shares
+ * (botShares=0 porque o BUY filou 'unknown' e nunca registrou shares) a partir da
+ * posição ON-CHAIN viva — assim a VENDA copiada da fonte deixa de abortar por
+ * "bot não tem posição". Só age quando ESTE key não tem shares rastreadas; atribui a
+ * ele apenas as shares on-chain NÃO cobertas por keys irmãos do mesmo mercado
+ * (onchainShares − Σ botShares irmãos) para nunca vender mais do que o bot detém.
+ * Devolve null quando não há (ou não se deve) hidratar — caller mantém o histórico.
+ */
+export function hydrateBotSharesForSell(args: {
+  trackedBotShares: number;
+  onchainShares: number;
+  onchainAvgPrice: number;
+  siblingTrackedBotShares: number;
+}): { botShares: number; avgEntryPrice: number } | null {
+  if (args.trackedBotShares > 0) return null;
+  if (!(args.onchainShares > 0)) return null;
+  const untracked = args.onchainShares - Math.max(0, args.siblingTrackedBotShares);
+  if (!(untracked > 0)) return null;
+  return { botShares: untracked, avgEntryPrice: Math.max(0, args.onchainAvgPrice) };
+}

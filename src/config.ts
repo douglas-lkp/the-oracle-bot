@@ -33,6 +33,31 @@ export const config = {
   copyAmountUsd: num("COPY_AMOUNT_USD", 1),
   topNTraders: num("TOP_N_TRADERS", 10),
   leaderboardPeriod: str("LEADERBOARD_PERIOD", "7d"),
+
+  // Filtro de QUALIDADE da seleção (opt-in). OFF (default) = universo = top-N por P&L-7d
+  // puro, idêntico ao histórico. Quando ON, descarta da seleção (antes do .slice top-N) os
+  // traders cujos sinais da Bullpen indicam -EV/bot. Filosofia fail-open: só exclui quando
+  // há EVIDÊNCIA positiva de ruim (sinal presente e abaixo do limiar); sinal ausente NUNCA
+  // exclui — não esvazia o universo por falta de dado. A maioria dos sinais já vem no payload
+  // do leaderboard (custo zero); só o Sharpe exige wallet-stats por trader (gate separado).
+  selectionFilterEnabled: bool("SELECTION_FILTER_ENABLED", false),
+  selectionExcludeBot: bool("SELECTION_EXCLUDE_BOT", true),
+  selectionExcludeFarmer: bool("SELECTION_EXCLUDE_FARMER", true),
+  // copyability_tier em denylist (CSV, case-insensitive). "" desativa o critério.
+  selectionTierDenylist: str("SELECTION_TIER_DENYLIST", "bot,not_recommended"),
+  // risk_tier em denylist (CSV, case-insensitive). "" desativa. Ex.: "degen".
+  selectionRiskDenylist: str("SELECTION_RISK_DENYLIST", ""),
+  // copyability_score mínimo. 0 desativa o critério.
+  selectionMinCopyabilityScore: num("SELECTION_MIN_COPYABILITY_SCORE", 0),
+  // profit_factor mínimo (já vem do leaderboard). 0 desativa. Ex.: 1 corta PF<1.
+  selectionMinProfitFactor: num("SELECTION_MIN_PROFIT_FACTOR", 0),
+  // Enriquecimento RICO: liga a chamada wallet-stats por trader p/ filtrar por Sharpe.
+  // OFF (default) → só os sinais do leaderboard. Custa 1 chamada/trader, cacheada N ticks.
+  selectionUseWalletStats: bool("SELECTION_USE_WALLET_STATS", false),
+  // Sharpe mínimo (via wallet-stats). Só aplica se selectionUseWalletStats. Sharpe ausente
+  // → fail-open (não exclui). Ex.: 0 corta Sharpe negativo.
+  selectionMinSharpe: num("SELECTION_MIN_SHARPE", 0),
+  selectionWalletStatsRefreshEveryNTicks: num("SELECTION_WALLET_STATS_REFRESH_EVERY_N_TICKS", 20),
   redeemEveryNTicks: num("REDEEM_EVERY_N_TICKS", 20),
   // Após N falhas consecutivas, uma condição entra na skip-list e deixa de ser
   // resgatada por um tempo (evita que uma condição quebrada — ex.: "market not found

@@ -26,6 +26,10 @@ const FIXTURES: TradeJournalRow[] = [
   { id: "e::bot", ts: "2026-05-06T00:00:00.000Z", trader: "0xccc", market: "m4", title: "M4", outcome: "Yes", side: "buy", sharesRequested: 5, sharesFilled: 0, fillPriceAvg: 0, notionalUsd: 0, status: "failed", sourceTradeId: "se" },
   { id: "f::bot", ts: "2026-05-07T00:00:00.000Z", trader: "0xccc", market: "m4", title: "M4", outcome: "Yes", side: "buy", sharesRequested: 5, sharesFilled: 5, fillPriceAvg: 0.6, notionalUsd: 3, status: "unknown", sourceTradeId: "sf" },
   { id: "g::bot", ts: "2026-05-08T00:00:00.000Z", trader: "0xAAA", market: "m5", title: "M5", outcome: "Yes", side: "sell", sharesRequested: 1, sharesFilled: 1, fillPriceAvg: 0.5, notionalUsd: 0.5, status: "filled", pnlRealizedUsd: 0, sourceTradeId: "sg" },
+  // redeem ATRIBUÍDO a um trader (Frente 4: o resgatador carimba trader via condition_id).
+  // Trava o comportamento: soma P&L em computeStatsByTrader["0xbbb"] (-4 → -1) SEM inflar
+  // tradesCopied (o CASE WHEN side IN ('buy','sell') exclui fechamentos da contagem).
+  { id: "redeem-y", ts: "2026-05-09T00:00:00.000Z", trader: "0xbbb", market: "m6", title: "M6", outcome: "Yes", side: "redeem", sharesRequested: 0, sharesFilled: 3, fillPriceAvg: 1, notionalUsd: 3, status: "redeem", pnlRealizedUsd: 3, conditionId: "0xc4" },
 ];
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -61,14 +65,14 @@ after(async () => {
 test("computeStats: agregado SQL bate com o esperado (ao centavo)", { skip: dbMissing }, async () => {
   const got = normStats(await computeStats(pool!));
   assert.deepEqual(got, {
-    realizedPnl: 4, // 2 - 4 + 6 + 0
-    winRate: 0.5, // 2 winners / 4 withPnl
-    executedTrades: 6, // a,b,c,d,redeem-x,g (failed/unknown fora)
-    winners: 2, // b(+2), redeem-x(+6)
+    realizedPnl: 7, // 2 - 4 + 6 + 0 + 3
+    winRate: 0.6, // 3 winners / 5 withPnl
+    executedTrades: 7, // a,b,c,d,redeem-x,g,redeem-y (failed/unknown fora)
+    winners: 3, // b(+2), redeem-x(+6), redeem-y(+3)
     losers: 1, // d(-4)
-    closedTrades: 4, // b,d,redeem-x,g
+    closedTrades: 5, // b,d,redeem-x,g,redeem-y
     buysFilled: 2, // a(filled), c(partial)
-    totalNotionalUsd: 13, // 5 + 8
+    totalNotionalUsd: 13, // 5 + 8 (redeem não é buy)
     marketsBought: 3, // slugs distintos de buys não-failed: a(m1), c(m2), f(m4); e(failed) fora
   } satisfies JournalStats);
 });
@@ -79,7 +83,8 @@ test("computeStatsByTrader: agregado SQL bate com o esperado", { skip: dbMissing
   for (const [k, v] of m) got[k] = { tradesCopied: v.tradesCopied, pnlRealizedUsd: round2(v.pnlRealizedUsd) };
   assert.deepEqual(got, {
     "0xaaa": { tradesCopied: 2, pnlRealizedUsd: 2 }, // sa(a,b dedup)=1 + sg(g)=1; pnl 2+0
-    "0xbbb": { tradesCopied: 1, pnlRealizedUsd: -4 }, // sc(c,d dedup)=1; pnl -4
+    "0xbbb": { tradesCopied: 1, pnlRealizedUsd: -1 }, // sc(c,d dedup)=1; pnl -4 + redeem-y(+3)
+    // tradesCopied de 0xbbb segue 1: redeem-y é fechamento, fora do CASE buy/sell.
     // 0xccc fora (failed/unknown não executados); redeem-x trader null
   });
 });

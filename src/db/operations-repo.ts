@@ -235,9 +235,15 @@ export async function computeStats(sql: Sql): Promise<JournalStats> {
 export async function computeStatsByTrader(
   sql: Sql,
 ): Promise<Map<string, TraderJournalStats>> {
+  // tradesCopied conta só ENTRADAS/SAÍDAS copiadas da fonte (buy/sell, dedup por
+  // source_trade_id). redeem/loss/expired são FECHAMENTOS do próprio bot (sem
+  // source_trade_id) — desde que passaram a carregar `trader` (atribuição por
+  // condição), contá-los aqui inflaria o nº de "trades copiados"; o CASE os exclui
+  // da contagem mas o SUM(pnl) abaixo continua somando o P&L realizado deles.
   const [rows] = await sql.query<RowDataPacket[]>(
     `SELECT trader,
-       COUNT(DISTINCT COALESCE(source_trade_id, id)) AS tradesCopied,
+       COUNT(DISTINCT CASE WHEN side IN ('buy','sell')
+                           THEN COALESCE(source_trade_id, id) END) AS tradesCopied,
        COALESCE(SUM(pnl_realized_usd), 0)            AS pnlRealizedUsd
      FROM operations
      WHERE trader IS NOT NULL
@@ -252,4 +258,31 @@ export async function computeStatsByTrader(
     });
   }
   return out;
+}
+
+/**
+ * Trader de origem de uma condição: a wallet do BUY que mais aportou nela (maior
+ * Σ notional). As saídas redeem/loss nascem com `trader=null` porque uma mesma
+ * condição pode ter sido comprada copiando vários traders; para atribuir o
+ * fechamento a UM trader (e fazer `computeStatsByTrader` enxergar o P&L realizado),
+ * carimbamos o DOMINANTE por notional. Desempate por `trader ASC` → determinístico.
+ * Retorna null se a condição não tem nenhum buy com trader não-nulo no ledger.
+ * Usa idx_ops_condition. Aproximação assumida quando há múltiplos traders na condição.
+ */
+export async function findTraderByCondition(
+  sql: Sql,
+  conditionId: string,
+): Promise<string | null> {
+  const [rows] = await sql.query<RowDataPacket[]>(
+    `SELECT trader, COALESCE(SUM(notional_usd), 0) AS notional
+       FROM operations
+      WHERE condition_id = ?
+        AND side = 'buy'
+        AND trader IS NOT NULL
+      GROUP BY trader
+      ORDER BY notional DESC, trader ASC
+      LIMIT 1`,
+    [conditionId],
+  );
+  return rows[0] ? String(rows[0].trader) : null;
 }

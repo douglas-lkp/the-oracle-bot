@@ -1,5 +1,6 @@
 import {
   dbAppendOperation,
+  dbFindTraderByCondition,
   dbReadStats,
   dbReadStatsByTrader,
   dbReadTrades,
@@ -48,6 +49,15 @@ export async function appendTradeRow(row: TradeJournalRow): Promise<void> {
 /** Lê o ledger em ordem cronológica (mais antigo→mais novo). Vide operations-repo.listRecent. */
 export async function readTrades(limit?: number): Promise<TradeJournalRow[]> {
   return dbReadTrades(limit);
+}
+
+/**
+ * Trader dominante (por notional de buy) de uma condição, ou null. Permite ao
+ * resgatador atribuir um fechamento (redeem/loss) ao trader de origem em vez de
+ * gravar `trader=null` — destrava a contabilização por trader em computeStatsByTrader.
+ */
+export async function findTraderByCondition(conditionId: string): Promise<string | null> {
+  return dbFindTraderByCondition(conditionId);
 }
 
 export interface JournalStats {

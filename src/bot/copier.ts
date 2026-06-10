@@ -10,10 +10,13 @@ import { appendTradeRow } from "../lib/trades-journal.js";
 import {
   computeBotSharesToSell,
   getPosition,
+  hydrateBotSharesForSell,
   positionKey,
   upsertPosition,
   type PositionsMap,
 } from "./state.js";
+import { fetchOnchainPositions } from "./reconcile.js";
+import type { Position } from "../bullpen/schemas.js";
 import type { NormalizedTrade } from "./trades.js";
 
 /**
@@ -150,6 +153,60 @@ export interface CopyContext {
    * BUYs usam config.copyAmountUsd — comportamento histórico. SELL não usa.
    */
   overrideBuySizeUsd?: number;
+  /**
+   * Memo (preenchido sob demanda) das posições ON-CHAIN do tick/trader atual. Usado
+   * só pela hidratação de VENDA (handleSell) quando a memória perdeu as shares —
+   * carregado no máximo uma vez por ctx (ctx é recriado por trader no loop).
+   * `null` = já tentamos buscar e falhou; `undefined` = ainda não buscamos.
+   */
+  onchainPositions?: Position[] | null;
+}
+
+/**
+ * Carrega (e memoiza no ctx) as posições on-chain, devolvendo a que casa (slug, outcome).
+ * Só chamado quando a VENDA precisa hidratar (memória sem shares) — evita o custo do
+ * `bullpen positions` no caminho comum. Falha → memoiza null e devolve null (caller
+ * mantém o comportamento histórico de "VENDA ignorada").
+ */
+async function findOnchainPosition(
+  ctx: CopyContext,
+  slug: string,
+  outcome: string,
+): Promise<Position | null> {
+  if (ctx.onchainPositions === undefined) {
+    try {
+      ctx.onchainPositions = await fetchOnchainPositions();
+    } catch (err) {
+      logger.warn(
+        { err: bullpenErrorText(err) },
+        "handleSell: falha ao buscar posições on-chain para hidratar venda",
+      );
+      ctx.onchainPositions = null;
+    }
+  }
+  if (!ctx.onchainPositions) return null;
+  return (
+    ctx.onchainPositions.find((p) => p.slug === slug && p.outcome === outcome) ?? null
+  );
+}
+
+/** Σ botShares dos keys do mesmo (slug, outcome), EXCETO o key informado. */
+function sumSiblingBotShares(
+  positions: PositionsMap,
+  selfKey: string,
+  slug: string,
+  outcome: string,
+): number {
+  let sum = 0;
+  for (const [k, rec] of Object.entries(positions)) {
+    if (k === selfKey) continue;
+    const parts = k.split("::");
+    if (parts.length < 3) continue;
+    const kSlug = parts[1]!;
+    const kOutcome = parts.slice(2).join("::");
+    if (kSlug === slug && kOutcome === outcome) sum += rec.botShares;
+  }
+  return sum;
 }
 
 const INSUFFICIENT_BALANCE_RE = /insufficient (balance|funds|pusd|usdc|collateral)|not enough (pusd|usdc|balance|funds)/i;
@@ -302,8 +359,34 @@ export async function handleSell(
   const key = positionKey(trader, trade.slug, trade.outcome);
   const prev = getPosition(ctx.positions, key);
   const priorTraderShares = prev?.traderShares ?? 0;
-  const botShares = prev?.botShares ?? 0;
-  const avgEntry = prev?.avgEntryPrice ?? 0;
+  let botShares = prev?.botShares ?? 0;
+  let avgEntry = prev?.avgEntryPrice ?? 0;
+
+  // Copiar a SAÍDA da fonte é o propósito do bot. Quando a memória perdeu as shares
+  // (BUY filou 'unknown' e nasceu com botShares=0) mas o bot DETÉM a posição on-chain,
+  // hidrata botShares/avgEntry do estado real antes de decidir — senão toda venda copiada
+  // abortaria por "bot não tem posição", deixando o capital preso até a resolução.
+  if (botShares <= 0) {
+    const onchain = await findOnchainPosition(ctx, trade.slug, trade.outcome);
+    if (onchain) {
+      const hydrated = hydrateBotSharesForSell({
+        trackedBotShares: botShares,
+        onchainShares: onchain.shares,
+        onchainAvgPrice: onchain.avg_price ?? 0,
+        siblingTrackedBotShares: sumSiblingBotShares(ctx.positions, key, trade.slug, trade.outcome),
+      });
+      if (hydrated) {
+        botShares = hydrated.botShares;
+        avgEntry = hydrated.avgEntryPrice;
+        logEvent(
+          "info",
+          "sell_hydrated",
+          { trader, slug: trade.slug, outcome: trade.outcome, botShares, avgEntry, source: "onchain" },
+          "VENDA: posição hidratada do on-chain (memória estava 0)",
+        );
+      }
+    }
+  }
 
   const botSharesToSell = computeBotSharesToSell(botShares, priorTraderShares, trade.shares);
   const newTraderShares = Math.max(0, priorTraderShares - trade.shares);
@@ -361,6 +444,9 @@ export async function handleSell(
     const nextPositions = upsertPosition(ctx.positions, key, {
       traderShares: newTraderShares,
       botShares: Math.max(0, botShares - sharesFilled),
+      // Persiste o avgEntry (possivelmente hidratado do on-chain) p/ uma venda parcial
+      // futura calcular P&L com a base certa. No caso comum é o mesmo valor de antes.
+      avgEntryPrice: avgEntry,
     });
 
     await appendTradeRow({

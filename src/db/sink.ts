@@ -22,6 +22,7 @@ import {
   deleteFailed,
   computeStats as computeStatsRepo,
   computeStatsByTrader as computeStatsByTraderRepo,
+  findTraderByCondition as findTraderByConditionRepo,
 } from "./operations-repo.js";
 import { upsert as upsertPositionRow, loadAll as loadAllPositions } from "./positions-repo.js";
 import { insertSnapshot, readWindow } from "./pnl-repo.js";
@@ -78,6 +79,15 @@ export async function dbReadStats(): Promise<JournalStats> {
 
 export async function dbReadStatsByTrader(): Promise<Map<string, TraderJournalStats>> {
   return computeStatsByTraderRepo(getPool());
+}
+
+/**
+ * Trader dominante (por notional de buy) de uma condição, ou null. Leitura de
+ * atribuição usada pelo resgatador para carimbar `trader` em redeem/loss — propaga
+ * erro (o caller decide o fallback null sem travar a saída de capital).
+ */
+export async function dbFindTraderByCondition(conditionId: string): Promise<string | null> {
+  return findTraderByConditionRepo(getPool(), conditionId);
 }
 
 /**

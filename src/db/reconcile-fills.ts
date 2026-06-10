@@ -45,6 +45,7 @@ async function main(): Promise<void> {
     log("");
     log(`  buys 'unknown' encontrados : ${out.scanned}`);
     log(`  flipados → 'filled'        : ${out.flipped}${DRY_RUN ? "  (seriam — dry-run)" : ""}`);
+    log(`  shares/preço recuperados   : ${out.backfilled}${DRY_RUN ? "  (seriam — dry-run)" : ""}`);
     log(`  sem evidência (mantidos)   : ${out.skipped}`);
     log("");
     log("═".repeat(72));
